@@ -1,0 +1,36 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\Image_Lossy_Compression\src\common\utils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\Image_Lossy_Compression\src\common\metrics.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\Image_Lossy_Compression\src\common\utils.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\Image_Lossy_Compression\src\common\stb_image.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\Image_Lossy_Compression\src\common\stb_image_write.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\Image_Lossy_Compression\src\common\metrics.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{2AFCEAC1-B15C-3B29-8FEF-FC9CE2BF49AA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{F994A079-BC2B-349D-B848-F5477619809D}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>
