@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\build\CMakeFiles\7d0aa2e685851a117f724dfadb1141df\generate.stamp.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{8C986D6B-0A74-3E67-989D-A363DDC4E3EC}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

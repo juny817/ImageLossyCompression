@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CudaCompile Include="..\Image_Lossy_Compression\src\common\utils.cu">
+      <Filter>Source Files</Filter>
+    </CudaCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{F994A079-BC2B-349D-B848-F5477619809D}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

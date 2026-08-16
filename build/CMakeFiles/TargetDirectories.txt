@@ -1,0 +1,8 @@
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/common_lib.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/cuda_utils.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/compress_omp.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/compress_cuda.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/compress_mpi.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/decoder.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/ALL_BUILD.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/ZERO_CHECK.dir
