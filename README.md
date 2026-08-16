@@ -22,20 +22,20 @@ This repository implements a high-performance image compression and reconstructi
 ---
 
 ## if dont have build folder in root directory, do this
-mkdir build
-cd build
+mkdir build <br>
+cd build <br>
 e.g. D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\build>
 
 ## update CMake list, only when cmakelists.txt have changes
 cmake -G "Visual Studio 17 2022" -A x64 ..
 
 ## when code changes, do this
-cmake --build . --config Release --target <filter name>
+cmake --build . --config Release --target <filter name> <br>
 e.g. cmake --build . --config Release --target compress_mpi
 ![This is filter name](./image1.png)
 
 ## run program with command line
-.\Release\<file name>.exe
+.\Release\<file name>.exe <br>
 e.g. .\Release\compress_cuda.exe
 
 ### for MPI
