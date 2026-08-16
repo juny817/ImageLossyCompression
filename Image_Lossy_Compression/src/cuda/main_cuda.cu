@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <chrono> 
+#include <iomanip>
 #include "utils.hpp"
 
 namespace fs = std::filesystem;
@@ -34,9 +35,36 @@ void run_dct_quantize_on_gpu(const std::vector<float>& h_input, std::vector<floa
 // Main Execution
 // -----------------------------------------------------------------------------
 
-int main() {
-    std::string input_dir = "../Image_Lossy_Compression/input_images";
-    std::string output_dir = "../Image_Lossy_Compression/output_images";
+int main(int argc, char** argv) {
+    /*std::string input_dir = "../Image_Lossy_Compression/input_images";
+    std::string output_dir = "../Image_Lossy_Compression/output_images";*/
+
+    if (argc != 4) {
+        std::cerr << "[FATAL] Invalid arguments.\n"
+            << "Usage: " << argv[0] << " <input_dir> <output_dir> <quality_factor>\n"
+            << "Example: " << argv[0] << " ./input ./output 15\n";
+        return EXIT_FAILURE;
+    }
+
+    std::string input_dir = argv[1];
+    std::string output_dir = argv[2];
+    int quality_factor = 0;
+
+    try {
+        quality_factor = std::stoi(argv[3]);
+        if (quality_factor <= 0 || quality_factor > 100) {
+            throw std::out_of_range("Must be between 1 and 100.");
+        }
+    }
+    catch (const std::exception& e) {
+        std::cerr << "[FATAL] Invalid quality_factor: " << argv[3] << " (" << e.what() << ")\n";
+        return EXIT_FAILURE;
+    }
+
+    if (!fs::exists(input_dir)) {
+        std::cerr << "[FATAL] Input directory does not exist: " << input_dir << "\n";
+        return EXIT_FAILURE;
+    }
 
     if (!fs::exists(output_dir)) {
         fs::create_directories(output_dir);
@@ -65,7 +93,7 @@ int main() {
         }
 
         // --- Configuration & Quantization Setup ---
-        int quality_factor = 15;
+        // int quality_factor = 15;
         int scale = (quality_factor < 50) ? (5000 / quality_factor) : (200 - quality_factor * 2);
 
         float scaled_q_table_Y[64];
@@ -78,6 +106,8 @@ int main() {
         }
 
         const int total_elements = width * height;
+
+        const double megapixels = static_cast<double>(total_elements) / 1000000.0;
         
         // --- Memory Allocation ---
         std::vector<float> quantized_Y(total_elements, 0.0f);
@@ -120,9 +150,12 @@ int main() {
         const long long total_tokens = bitstream_Y.size() + bitstream_Cb.size() + bitstream_Cr.size();
         const double compression_ratio = static_cast<double>(total_elements * 3) / (total_tokens > 0 ? total_tokens : 1);
 
+        const double throughput_mps = megapixels / (diff.count() > 0.0 ? diff.count() : 1e-9);
+
         std::cout << "Processed: " << filename
             << " | CUDA Compute Time: " << diff.count() << " s"
-            << " | Compression Ratio (Elements/Tokens): " << compression_ratio << "x\n";
+            << " | Throughput: " << throughput_mps << " MP/s"
+            << " | Compression Ratio: " << compression_ratio << "x\n";
 
         // --- I/O Serialization (Binary Write) ---
         std::string out_filepath = output_dir + "/" + filename.substr(0, filename.find_last_of('.')) + "_cuda" + ".myjpeg";
