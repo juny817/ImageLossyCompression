@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mpi.h>
+#include <iomanip>
 #include "utils.hpp"
 
 namespace fs = std::filesystem;
@@ -30,6 +31,13 @@ extern const float STD_CHROMA_QUANT_TABLE[64];
 // -----------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
+    if (argc != 4) {
+        std::cerr << "[FATAL] Invalid arguments.\n"
+            << "Usage: " << argv[0] << " <input_dir> <output_dir> <quality_factor>\n"
+            << "Example: " << argv[0] << " ./input ./output 15\n";
+        return EXIT_FAILURE;
+    }
+
     // Initialize the MPI execution environment
     MPI_Init(&argc, &argv);
 
@@ -37,8 +45,28 @@ int main(int argc, char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &size);
 
-    std::string input_dir = "../Image_Lossy_Compression/input_images";
-    std::string output_dir = "../Image_Lossy_Compression/output_images";
+    /*std::string input_dir = "../Image_Lossy_Compression/input_images";
+    std::string output_dir = "../Image_Lossy_Compression/output_images";*/
+
+    std::string input_dir = argv[1];
+    std::string output_dir = argv[2];
+    int quality_factor = 0;
+
+    try {
+        quality_factor = std::stoi(argv[3]);
+        if (quality_factor <= 0 || quality_factor > 100) {
+            throw std::out_of_range("Must be between 1 and 100.");
+        }
+    }
+    catch (const std::exception& e) {
+        std::cerr << "[FATAL] Invalid quality_factor: " << argv[3] << " (" << e.what() << ")\n";
+        return EXIT_FAILURE;
+    }
+
+    if (!fs::exists(input_dir)) {
+        std::cerr << "[FATAL] Input directory does not exist: " << input_dir << "\n";
+        return EXIT_FAILURE;
+    }
 
     // Rank 0 is responsible for ensuring the output directory exists
     if (rank == 0 && !fs::exists(output_dir)) {
@@ -89,7 +117,7 @@ int main(int argc, char** argv) {
         MPI_Bcast(input_Cr.data(), total_elements, MPI_FLOAT, 0, MPI_COMM_WORLD);
 
         // --- Configuration & Quantization Setup ---
-        int quality_factor = 15;
+        // int quality_factor = 15;
         int scale = (quality_factor < 50) ? (5000 / quality_factor) : (200 - quality_factor * 2);
 
         float scaled_q_table_Y[64], scaled_q_table_C[64];
@@ -102,6 +130,8 @@ int main(int argc, char** argv) {
 
         // Allocate thread-local output buffers initialized to 0
         std::vector<float> q_Y(total_elements, 0.0f), q_Cb(total_elements, 0.0f), q_Cr(total_elements, 0.0f);
+
+        const double megapixels = static_cast<double>(total_elements) / 1000000.0;
 
         // --- Domain Decomposition (Macroblock Level) ---
         const int blocks_x = width / 8;
@@ -151,10 +181,13 @@ int main(int argc, char** argv) {
             const long long total_tokens = bits_Y.size() + bits_Cb.size() + bits_Cr.size();
             const double compression_ratio = static_cast<double>(total_elements * 3) / (total_tokens > 0 ? total_tokens : 1);
 
+            const double throughput_mps = megapixels / (diff > 0.0 ? diff : 1e-9);
+
             // Output professional micro-benchmarking breakdown
             std::cout << "Processed: " << filename
                 << " | MPI Compute Time: " << diff << " s"
-                << " | Compression Ratio (Elements/Tokens): " << compression_ratio << "x\n";
+                << " | Throughput: " << throughput_mps << " MP/s"
+                << " | Compression Ratio: " << compression_ratio << "x\n";
 
             // --- I/O Serialization (Binary Write) ---
             const std::string out_filepath = output_dir + "/" + filename.substr(0, filename.find_last_of('.')) + "_mpi.myjpeg";

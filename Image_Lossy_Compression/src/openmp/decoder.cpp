@@ -70,10 +70,30 @@ bool decode_channel_rle(std::ifstream& in_file, std::vector<float>& reconstructe
 // Main Execution
 // -----------------------------------------------------------------------------
 
-int main() {
-    std::string original_dir = "../Image_Lossy_Compression/input_images";
+int main(int argc, char** argv) {
+    if (argc != 4) {
+        std::cerr << "[FATAL] Invalid arguments.\n"
+            << "Usage: " << argv[0] << " <original_dir> <compressed_dir> <output_dir>\n"
+            << "Example: " << argv[0] << " ../input_images ../output_images ../validation_images\n";
+        return EXIT_FAILURE;
+    }
+
+    /*std::string original_dir = "../Image_Lossy_Compression/input_images";
     std::string compressed_dir = "../Image_Lossy_Compression/output_images";
-    std::string output_dir = "../Image_Lossy_Compression/validation_images";
+    std::string output_dir = "../Image_Lossy_Compression/validation_images";*/
+
+    const std::string original_dir = argv[1];
+    const std::string compressed_dir = argv[2];
+    const std::string output_dir = argv[3];
+
+    if (!fs::exists(original_dir)) {
+        std::cerr << "[FATAL] Original directory does not exist: " << original_dir << "\n";
+        return EXIT_FAILURE;
+    }
+    if (!fs::exists(compressed_dir)) {
+        std::cerr << "[FATAL] Compressed directory does not exist: " << compressed_dir << "\n";
+        return EXIT_FAILURE;
+    }
 
     if (!fs::exists(output_dir)) fs::create_directories(output_dir);
 
