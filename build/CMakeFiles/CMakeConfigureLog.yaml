@@ -4145,3 +4145,179 @@ events:
         
       exitCode: 0
 ...
+
+---
+events:
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/share/cmake-3.31/Modules/FindOpenMP.cmake:252 (try_compile)"
+      - "C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/share/cmake-3.31/Modules/FindOpenMP.cmake:522 (_OPENMP_GET_FLAGS)"
+      - "CMakeLists.txt:19 (find_package)"
+    description: "Detecting CUDA OpenMP compiler info"
+    directories:
+      source: "D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-b047rc"
+      binary: "D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-b047rc"
+    cmakeVariables:
+      CMAKE_CUDA_ARCHITECTURES: "75"
+      CMAKE_CUDA_FLAGS: "-D_WINDOWS -Xcompiler=\" /EHsc\""
+      CMAKE_CUDA_FLAGS_DEBUG: "-Xcompiler=\" -Zi -Ob0 -Od /RTC1\""
+      CMAKE_EXE_LINKER_FLAGS: "/machine:x64"
+    buildResult:
+      variable: "OpenMP_COMPILE_RESULT_CUDA_openmp"
+      cached: true
+      stdout: |
+        Change Dir: 'D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-b047rc'
+        
+        Run Build Command(s): "C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/amd64/MSBuild.exe" cmTC_8a4f1.vcxproj /p:Configuration=Debug /p:Platform=x64 /p:VisualStudioVersion=17.0 /v:n
+        MSBuild version 17.14.23+b0019275e for .NET Framework
+        Build started 17/8/2026 1:33:35 PM.
+        
+        Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj" on node 1 (default targets).
+        PrepareForBuild:
+          Creating directory "cmTC_8a4f1.dir\\Debug\\".
+          Structured output is enabled. The formatting of compiler diagnostics will reflect the error hierarchy. See https://aka.ms/cpp/structured-output for more details.
+          Creating directory "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\Debug\\".
+          Creating directory "cmTC_8a4f1.dir\\Debug\\cmTC_8a4f1.tlog\\".
+        InitializeBuildStatus:
+          Creating "cmTC_8a4f1.dir\\Debug\\cmTC_8a4f1.tlog\\unsuccessfulbuild" because "AlwaysCreate" was specified.
+          Touching "cmTC_8a4f1.dir\\Debug\\cmTC_8a4f1.tlog\\unsuccessfulbuild".
+        AddCudaCompileDeps:
+          C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe /E /nologo /showIncludes /TP /D__CUDACC__ /D__CUDACC_VER_MAJOR__=13 /D__CUDACC_VER_MINOR__=3 /D_WINDOWS /DCMAKE_INTDIR="Debug" /D_MBCS /DCMAKE_INTDIR="Debug" /I"C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\bin\\x64" /I"C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\include" /I. /FIcuda_runtime.h /c D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\OpenMPTryFlag.cu 
+        Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj" (1) is building "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj" (1:2) on node 1 (CudaBuildCore target(s)).
+        CudaBuildCore:
+          Compiling CUDA source file OpenMPTryFlag.cu...
+          cmd.exe /C "C:\\Users\\ThomasNg\\AppData\\Local\\Temp\\tmp64e3a7164ca64b4cab61531165a1dca5.cmd"
+          "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\bin\\nvcc.exe"  --use-local-env -ccbin "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64" -x cu    -I"C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\include"     --keep-dir cmTC_8a4f1\\x64\\Debug  -maxrregcount=0     --machine 64 --compile -cudart static -openmp -std=c++17 --generate-code=arch=compute_75,code=[compute_75,sm_75] -Xcompiler="/EHsc -Zi -Ob0" -g  -D_WINDOWS -D"CMAKE_INTDIR=\\"Debug\\"" -D_MBCS -D"CMAKE_INTDIR=\\"Debug\\"" -Xcompiler "/EHsc /W1 /nologo /Od /FS /Zi /RTC1 /MDd " -Xcompiler "/FdcmTC_8a4f1.dir\\Debug\\vc143.pdb" -o cmTC_8a4f1.dir\\Debug\\OpenMPTryFlag.obj "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\OpenMPTryFlag.cu"
+          
+          D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc>"C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\bin\\nvcc.exe"  --use-local-env -ccbin "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64" -x cu    -I"C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\include"     --keep-dir cmTC_8a4f1\\x64\\Debug  -maxrregcount=0     --machine 64 --compile -cudart static -openmp -std=c++17 --generate-code=arch=compute_75,code=[compute_75,sm_75] -Xcompiler="/EHsc -Zi -Ob0" -g  -D_WINDOWS -D"CMAKE_INTDIR=\\"Debug\\"" -D_MBCS -D"CMAKE_INTDIR=\\"Debug\\"" -Xcompiler "/EHsc /W1 /nologo /Od /FS /Zi /RTC1 /MDd " -Xcompiler "/FdcmTC_8a4f1.dir\\Debug\\vc143.pdb" -o cmTC_8a4f1.dir\\Debug\\OpenMPTryFlag.obj "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\OpenMPTryFlag.cu" 
+          nvcc fatal   : Unknown option '-openmp'
+        C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Microsoft\\VC\\v170\\BuildCustomizations\\CUDA 13.3.targets(804,9): error MSB3721: The command ""C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\bin\\nvcc.exe"  --use-local-env -ccbin "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64" -x cu    -I"C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\include"     --keep-dir cmTC_8a4f1\\x64\\Debug  -maxrregcount=0     --machine 64 --compile -cudart static -openmp -std=c++17 --generate-code=arch=compute_75,code=[compute_75,sm_75] -Xcompiler="/EHsc -Zi -Ob0" -g  -D_WINDOWS -D"CMAKE_INTDIR=\\"Debug\\"" -D_MBCS -D"CMAKE_INTDIR=\\"Debug\\"" -Xcompiler "/EHsc /W1 /nologo /Od /FS /Zi /RTC1 /MDd " -Xcompiler "/FdcmTC_8a4f1.dir\\Debug\\vc143.pdb" -o cmTC_8a4f1.dir\\Debug\\OpenMPTryFlag.obj "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\OpenMPTryFlag.cu"" exited with code 1. [D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj]
+        Done Building Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj" (CudaBuildCore target(s)) -- FAILED.
+        Done Building Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj" (default targets) -- FAILED.
+        
+        Build FAILED.
+        
+        "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj" (default target) (1) ->
+        "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj" (CudaBuildCore target) (1:2) ->
+        (CudaBuildCore target) -> 
+          C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Microsoft\\VC\\v170\\BuildCustomizations\\CUDA 13.3.targets(804,9): error MSB3721: The command ""C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\bin\\nvcc.exe"  --use-local-env -ccbin "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64" -x cu    -I"C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.3\\include"     --keep-dir cmTC_8a4f1\\x64\\Debug  -maxrregcount=0     --machine 64 --compile -cudart static -openmp -std=c++17 --generate-code=arch=compute_75,code=[compute_75,sm_75] -Xcompiler="/EHsc -Zi -Ob0" -g  -D_WINDOWS -D"CMAKE_INTDIR=\\"Debug\\"" -D_MBCS -D"CMAKE_INTDIR=\\"Debug\\"" -Xcompiler "/EHsc /W1 /nologo /Od /FS /Zi /RTC1 /MDd " -Xcompiler "/FdcmTC_8a4f1.dir\\Debug\\vc143.pdb" -o cmTC_8a4f1.dir\\Debug\\OpenMPTryFlag.obj "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\OpenMPTryFlag.cu"" exited with code 1. [D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-b047rc\\cmTC_8a4f1.vcxproj]
+        
+            0 Warning(s)
+            1 Error(s)
+        
+        Time Elapsed 00:00:00.70
+        
+      exitCode: 1
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/share/cmake-3.31/Modules/FindMPI.cmake:1283 (try_compile)"
+      - "C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/share/cmake-3.31/Modules/FindMPI.cmake:1327 (_MPI_try_staged_settings)"
+      - "C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/share/cmake-3.31/Modules/FindMPI.cmake:1650 (_MPI_check_lang_works)"
+      - "CMakeLists.txt:22 (find_package)"
+    description: "The MPI test test_mpi for CXX in mode normal"
+    directories:
+      source: "D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-868e9d"
+      binary: "D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-868e9d"
+    cmakeVariables:
+      CMAKE_CUDA_ARCHITECTURES: "75"
+      CMAKE_CXX_FLAGS: "/DWIN32 /D_WINDOWS /EHsc"
+      CMAKE_CXX_FLAGS_DEBUG: "/Zi /Ob0 /Od /RTC1"
+      CMAKE_EXE_LINKER_FLAGS: "/machine:x64"
+    buildResult:
+      variable: "MPI_RESULT_CXX_test_mpi_normal"
+      cached: true
+      stdout: |
+        Change Dir: 'D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-868e9d'
+        
+        Run Build Command(s): "C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/amd64/MSBuild.exe" cmTC_0c427.vcxproj /p:Configuration=Debug /p:Platform=x64 /p:VisualStudioVersion=17.0 /v:n
+        MSBuild version 17.14.23+b0019275e for .NET Framework
+        Build started 17/8/2026 1:33:37 PM.
+        
+        Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-868e9d\\cmTC_0c427.vcxproj" on node 1 (default targets).
+        PrepareForBuild:
+          Creating directory "cmTC_0c427.dir\\Debug\\".
+          Structured output is enabled. The formatting of compiler diagnostics will reflect the error hierarchy. See https://aka.ms/cpp/structured-output for more details.
+          Creating directory "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-868e9d\\Debug\\".
+          Creating directory "cmTC_0c427.dir\\Debug\\cmTC_0c427.tlog\\".
+        InitializeBuildStatus:
+          Creating "cmTC_0c427.dir\\Debug\\cmTC_0c427.tlog\\unsuccessfulbuild" because "AlwaysCreate" was specified.
+          Touching "cmTC_0c427.dir\\Debug\\cmTC_0c427.tlog\\unsuccessfulbuild".
+        ClCompile:
+          C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\CL.exe /c /Zi /W1 /WX- /diagnostics:column /Od /Ob0 /D _MBCS /D WIN32 /D _WINDOWS /D "CMAKE_INTDIR=\\"Debug\\"" /EHsc /RTC1 /MDd /GS /fp:precise /Zc:wchar_t /Zc:forScope /Zc:inline /std:c++17 /Fo"cmTC_0c427.dir\\Debug\\\\" /Fd"cmTC_0c427.dir\\Debug\\vc143.pdb" /external:W0 /Gd /TP /errorReport:queue  /external:I "C:/Program Files (x86)/Microsoft SDKs/MPI/Include" "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-868e9d\\test_mpi.cpp"
+          Microsoft (R) C/C++ Optimizing Compiler Version 19.44.35219 for x64
+          Copyright (C) Microsoft Corporation.  All rights reserved.
+          cl /c /Zi /W1 /WX- /diagnostics:column /Od /Ob0 /D _MBCS /D WIN32 /D _WINDOWS /D "CMAKE_INTDIR=\\"Debug\\"" /EHsc /RTC1 /MDd /GS /fp:precise /Zc:wchar_t /Zc:forScope /Zc:inline /std:c++17 /Fo"cmTC_0c427.dir\\Debug\\\\" /Fd"cmTC_0c427.dir\\Debug\\vc143.pdb" /external:W0 /Gd /TP /errorReport:queue  /external:I "C:/Program Files (x86)/Microsoft SDKs/MPI/Include" "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-868e9d\\test_mpi.cpp"
+          test_mpi.cpp
+        Link:
+          C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\link.exe /ERRORREPORT:QUEUE /OUT:"D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-868e9d\\Debug\\cmTC_0c427.exe" /INCREMENTAL /ILK:"cmTC_0c427.dir\\Debug\\cmTC_0c427.ilk" /NOLOGO "C:\\Program Files (x86)\\Microsoft SDKs\\MPI\\Lib\\x64\\msmpi.lib" kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib /MANIFEST /MANIFESTUAC:"level='asInvoker' uiAccess='false'" /manifest:embed /DEBUG /PDB:"D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-868e9d/Debug/cmTC_0c427.pdb" /SUBSYSTEM:CONSOLE /TLBID:1 /DYNAMICBASE /NXCOMPAT /IMPLIB:"D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-868e9d/Debug/cmTC_0c427.lib" /MACHINE:X64  /machine:x64 cmTC_0c427.dir\\Debug\\test_mpi.obj
+          cmTC_0c427.vcxproj -> D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-868e9d\\Debug\\cmTC_0c427.exe
+        FinalizeBuildStatus:
+          Deleting file "cmTC_0c427.dir\\Debug\\cmTC_0c427.tlog\\unsuccessfulbuild".
+          Touching "cmTC_0c427.dir\\Debug\\cmTC_0c427.tlog\\cmTC_0c427.lastbuildstate".
+        Done Building Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-868e9d\\cmTC_0c427.vcxproj" (default targets).
+        
+        Build succeeded.
+            0 Warning(s)
+            0 Error(s)
+        
+        Time Elapsed 00:00:00.52
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/share/cmake-3.31/Modules/FindMPI.cmake:1283 (try_compile)"
+      - "C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/share/cmake-3.31/Modules/FindMPI.cmake:1677 (_MPI_try_staged_settings)"
+      - "CMakeLists.txt:22 (find_package)"
+    description: "The MPI test test_mpi for CXX in mode MPICXX"
+    directories:
+      source: "D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-kh93is"
+      binary: "D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-kh93is"
+    cmakeVariables:
+      CMAKE_CUDA_ARCHITECTURES: "75"
+      CMAKE_CXX_FLAGS: "/DWIN32 /D_WINDOWS /EHsc"
+      CMAKE_CXX_FLAGS_DEBUG: "/Zi /Ob0 /Od /RTC1"
+      CMAKE_EXE_LINKER_FLAGS: "/machine:x64"
+    buildResult:
+      variable: "MPI_RESULT_CXX_test_mpi_MPICXX"
+      cached: true
+      stdout: |
+        Change Dir: 'D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-kh93is'
+        
+        Run Build Command(s): "C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/amd64/MSBuild.exe" cmTC_264dc.vcxproj /p:Configuration=Debug /p:Platform=x64 /p:VisualStudioVersion=17.0 /v:n
+        MSBuild version 17.14.23+b0019275e for .NET Framework
+        Build started 17/8/2026 1:33:38 PM.
+        
+        Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-kh93is\\cmTC_264dc.vcxproj" on node 1 (default targets).
+        PrepareForBuild:
+          Creating directory "cmTC_264dc.dir\\Debug\\".
+          Structured output is enabled. The formatting of compiler diagnostics will reflect the error hierarchy. See https://aka.ms/cpp/structured-output for more details.
+          Creating directory "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-kh93is\\Debug\\".
+          Creating directory "cmTC_264dc.dir\\Debug\\cmTC_264dc.tlog\\".
+        InitializeBuildStatus:
+          Creating "cmTC_264dc.dir\\Debug\\cmTC_264dc.tlog\\unsuccessfulbuild" because "AlwaysCreate" was specified.
+          Touching "cmTC_264dc.dir\\Debug\\cmTC_264dc.tlog\\unsuccessfulbuild".
+        ClCompile:
+          C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\CL.exe /c /Zi /W1 /WX- /diagnostics:column /Od /Ob0 /D _MBCS /D WIN32 /D _WINDOWS /D "CMAKE_INTDIR=\\"Debug\\"" /EHsc /RTC1 /MDd /GS /fp:precise /Zc:wchar_t /Zc:forScope /Zc:inline /std:c++17 /Fo"cmTC_264dc.dir\\Debug\\\\" /Fd"cmTC_264dc.dir\\Debug\\vc143.pdb" /external:W0 /Gd /TP /errorReport:queue  /external:I "C:/Program Files (x86)/Microsoft SDKs/MPI/Include" "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-kh93is\\test_mpi.cpp"
+          Microsoft (R) C/C++ Optimizing Compiler Version 19.44.35219 for x64
+          Copyright (C) Microsoft Corporation.  All rights reserved.
+          cl /c /Zi /W1 /WX- /diagnostics:column /Od /Ob0 /D _MBCS /D WIN32 /D _WINDOWS /D "CMAKE_INTDIR=\\"Debug\\"" /EHsc /RTC1 /MDd /GS /fp:precise /Zc:wchar_t /Zc:forScope /Zc:inline /std:c++17 /Fo"cmTC_264dc.dir\\Debug\\\\" /Fd"cmTC_264dc.dir\\Debug\\vc143.pdb" /external:W0 /Gd /TP /errorReport:queue  /external:I "C:/Program Files (x86)/Microsoft SDKs/MPI/Include" "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-kh93is\\test_mpi.cpp"
+          test_mpi.cpp
+        Link:
+          C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\link.exe /ERRORREPORT:QUEUE /OUT:"D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-kh93is\\Debug\\cmTC_264dc.exe" /INCREMENTAL /ILK:"cmTC_264dc.dir\\Debug\\cmTC_264dc.ilk" /NOLOGO "C:\\Program Files (x86)\\Microsoft SDKs\\MPI\\Lib\\x64\\msmpi.lib" kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib /MANIFEST /MANIFESTUAC:"level='asInvoker' uiAccess='false'" /manifest:embed /DEBUG /PDB:"D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-kh93is/Debug/cmTC_264dc.pdb" /SUBSYSTEM:CONSOLE /TLBID:1 /DYNAMICBASE /NXCOMPAT /IMPLIB:"D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/CMakeScratch/TryCompile-kh93is/Debug/cmTC_264dc.lib" /MACHINE:X64  /machine:x64 cmTC_264dc.dir\\Debug\\test_mpi.obj
+          cmTC_264dc.vcxproj -> D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-kh93is\\Debug\\cmTC_264dc.exe
+        FinalizeBuildStatus:
+          Deleting file "cmTC_264dc.dir\\Debug\\cmTC_264dc.tlog\\unsuccessfulbuild".
+          Touching "cmTC_264dc.dir\\Debug\\cmTC_264dc.tlog\\cmTC_264dc.lastbuildstate".
+        Done Building Project "D:\\VisualStudioProjects\\PDC_Assignment\\Image_Lossy_Compression\\build\\CMakeFiles\\CMakeScratch\\TryCompile-kh93is\\cmTC_264dc.vcxproj" (default targets).
+        
+        Build succeeded.
+            0 Warning(s)
+            0 Error(s)
+        
+        Time Elapsed 00:00:00.48
+        
+      exitCode: 0
+...

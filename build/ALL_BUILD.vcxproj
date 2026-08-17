@@ -191,6 +191,10 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
       <Project>{B7F76A6C-EF0B-382C-9A3B-D76B4C3D5A22}</Project>
       <Name>compress_omp</Name>
     </ProjectReference>
+    <ProjectReference Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\build\compress_serial.vcxproj">
+      <Project>{F0B73B12-C3D7-3B85-BC13-A5092B699D21}</Project>
+      <Name>compress_serial</Name>
+    </ProjectReference>
     <ProjectReference Include="D:\VisualStudioProjects\PDC_Assignment\Image_Lossy_Compression\build\cuda_utils.vcxproj">
       <Project>{81DD25B5-14AF-347D-831E-D2D0A4CCDA07}</Project>
       <Name>cuda_utils</Name>

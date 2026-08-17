@@ -1,4 +1,16 @@
-﻿#include <iostream>
+﻿/**
+ * @file main_omp.cpp
+ * @brief OpenMP-accelerated implementation of Lossy Image Compression.
+ *
+ * Technical Details:
+ * - Leverages Shared Memory architecture (Zero-copy data access).
+ * - Implements 3-Tier Fine-Grained Profiling:
+ *   1. T_kernel: Time spent on SIMD-friendly 2D-DCT and Quantization.
+ *   2. T_rle: Time spent on coarse-grained parallel Run-Length Encoding.
+ *   3. T_comm: Communication overhead (Strictly 0.0s for OpenMP).
+ */
+
+#include <iostream>
 #include <vector>
 #include <string>
 #include <filesystem>
@@ -15,7 +27,7 @@ namespace fs = std::filesystem;
 
 #pragma pack(push, 1)
 /// @brief Standardized header for custom JPEG format.
-/// @note Packed to 1 byte alignment to prevent cross-platform padding issues.
+/// @note Packed to 1-byte alignment to prevent cross-platform padding issues.
 struct MyJpegHeader {
     int width;
     int height;
@@ -24,6 +36,7 @@ struct MyJpegHeader {
 #pragma pack(pop)
 
 // Extern declarations for standard quantization tables (defined in utils.cpp)
+extern const float STD_QUANT_TABLE[64];
 extern const float STD_CHROMA_QUANT_TABLE[64];
 
 // -----------------------------------------------------------------------------
@@ -31,9 +44,6 @@ extern const float STD_CHROMA_QUANT_TABLE[64];
 // -----------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
-    /*std::string input_dir = "../Image_Lossy_Compression/input_images";
-    std::string output_dir = "../Image_Lossy_Compression/output_images";*/
-
     if (argc != 4) {
         std::cerr << "[FATAL] Invalid arguments.\n"
             << "Usage: " << argv[0] << " <input_dir> <output_dir> <quality_factor>\n"
@@ -65,7 +75,7 @@ int main(int argc, char** argv) {
         fs::create_directories(output_dir);
     }
 
-    std::cout << "[HPC Pipeline] Booting OpenMP Batch Processing (Color 3-Channel Route)..." << std::endl;
+    std::cout << "[HPC Pipeline] Booting OpenMP Batch Processing (Shared Memory Architecture)..." << std::endl;
 
     for (const auto& entry : fs::directory_iterator(input_dir)) {
         if (!entry.is_regular_file()) continue;
@@ -82,7 +92,6 @@ int main(int argc, char** argv) {
         }
 
         // --- Configuration & Quantization Setup ---
-        // int quality_factor = 15;
         int scale = (quality_factor < 50) ? (5000 / quality_factor) : (200 - quality_factor * 2);
 
         float scaled_q_table_Y[64];
@@ -96,7 +105,7 @@ int main(int argc, char** argv) {
 
         const int total_elements = width * height;
         const double megapixels = static_cast<double>(total_elements) / 1000000.0;
-        
+
         // --- Memory Allocation ---
         // Pre-allocate planar buffers to avoid reallocation overhead during computation
         std::vector<float> quantized_Y(total_elements, 0.0f);
@@ -110,26 +119,36 @@ int main(int argc, char** argv) {
         std::vector<std::vector<RLE_Token>> bitstreams_Cb(max_threads);
         std::vector<std::vector<RLE_Token>> bitstreams_Cr(max_threads);
 
-        // ==========================================
-        // Profiling Start: Parallel Compute Phase
-        // ==========================================
-        const double start_time = omp_get_wtime();
+        // =====================================================================
+        // 3-Tier Profiling Initialization
+        // =====================================================================
+        double time_kernel_s = 0.0; // T_kernel: DCT & Quantization
+        double time_rle_s = 0.0; // T_rle: Run-Length Encoding
+        double time_comm_s = 0.0; // T_comm: Communication (Zero for Shared Memory)
 
-        // Phase II & III: 2D-DCT and Quantization
+        // ---------------------------------------------------------------------
+        // Tier 1: Kernel Execution (Highly Parallelizable Math)
+        // ---------------------------------------------------------------------
+        double t_start = omp_get_wtime();
+
         // Schedule mapped dynamically to balance thread load across 8x8 macroblocks
 #pragma omp parallel for collapse(2) schedule(dynamic)
         for (int y = 0; y < height; y += 8) {
             for (int x = 0; x < width; x += 8) {
-                // Note that the chroma channel must be passed in scaled_q_table_C.
                 forward_dct_quantize_block(input_Y, quantized_Y, scaled_q_table_Y, width, x, y);
                 forward_dct_quantize_block(input_Cb, quantized_Cb, scaled_q_table_C, width, x, y);
                 forward_dct_quantize_block(input_Cr, quantized_Cr, scaled_q_table_C, width, x, y);
             }
         }
 
-        double end_time = omp_get_wtime();
+        double t_end = omp_get_wtime();
+        time_kernel_s = t_end - t_start;
 
-        // Phase IV: Run-Length Encoding (RLE)
+        // ---------------------------------------------------------------------
+        // Tier 2: Run-Length Encoding (State-Dependent & Memory Bound)
+        // ---------------------------------------------------------------------
+        t_start = omp_get_wtime();
+
         // Coarse-grained parallelism: Domain decomposition by slicing the 1D buffer evenly
 #pragma omp parallel
         {
@@ -138,7 +157,6 @@ int main(int argc, char** argv) {
 
             const int chunk_size = total_elements / num_threads;
             const int start_idx = tid * chunk_size;
-            // Ensure the last thread covers any remaining elements (modulo remainder)
             const int end_idx = (tid == num_threads - 1) ? total_elements : start_idx + chunk_size;
 
             encode_slice_rle(quantized_Y, bitstreams_Y[tid], start_idx, end_idx);
@@ -146,24 +164,27 @@ int main(int argc, char** argv) {
             encode_slice_rle(quantized_Cr, bitstreams_Cr[tid], start_idx, end_idx);
         }
 
-        // ==========================================
-        // Profiling End
-        // ==========================================
-        const double compute_time = end_time - start_time;
+        t_end = omp_get_wtime();
+        time_rle_s = t_end - t_start;
 
-        // --- Metrics Calculation ---
+        // =====================================================================
+        // Profiling End & Metrics Calculation
+        // =====================================================================
         long long total_tokens = 0;
         for (int t = 0; t < max_threads; ++t) {
             total_tokens += bitstreams_Y[t].size() + bitstreams_Cb[t].size() + bitstreams_Cr[t].size();
         }
 
+        const double total_pipeline_time = time_kernel_s + time_rle_s + time_comm_s;
         double compression_ratio = static_cast<double>(total_elements * 3) / (total_tokens > 0 ? total_tokens : 1);
+        const double throughput_mps = megapixels / (total_pipeline_time > 0.0 ? total_pipeline_time : 1e-9);
 
-        // Advanced HPC metric: Throughput (MP/s)
-        const double throughput_mps = megapixels / (compute_time > 0.0 ? compute_time : 1e-9);
-
-        std::cout << "Processed: " << filename
-            << " | OpenMP Compute Time: " << compute_time << " s"
+        // OUTPUT MODIFICATION: Updated to expose 3-Tier Breakdown
+        std::cout << std::fixed << std::setprecision(6)
+            << "Processed: " << filename
+            << " | Kernel_s: " << time_kernel_s
+            << " | RLE_s: " << time_rle_s
+            << " | Comm_s: " << time_comm_s
             << " | Throughput: " << throughput_mps << " MP/s"
             << " | Compression Ratio: " << compression_ratio << "x\n";
 
@@ -187,7 +208,6 @@ int main(int argc, char** argv) {
                 }
                 };
 
-            // Order must strictly match the deserializer expectations in decoder.cpp (Y -> Cb -> Cr)
             write_channel_bitstream(bitstreams_Y);
             write_channel_bitstream(bitstreams_Cb);
             write_channel_bitstream(bitstreams_Cr);
