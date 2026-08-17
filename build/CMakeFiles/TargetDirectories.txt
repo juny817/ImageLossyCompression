@@ -4,5 +4,6 @@ D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/
 D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/compress_cuda.dir
 D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/compress_mpi.dir
 D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/decoder.dir
+D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/compress_serial.dir
 D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/ALL_BUILD.dir
 D:/VisualStudioProjects/PDC_Assignment/Image_Lossy_Compression/build/CMakeFiles/ZERO_CHECK.dir

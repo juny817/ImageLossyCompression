@@ -64,3 +64,7 @@ target_link_libraries(compress_mpi PRIVATE common_lib MPI::MPI_CXX)
 # 4. Universal Decoder & Quantitative Evaluation Engine (Phase V)
 add_executable(decoder Image_Lossy_Compression/src/openmp/decoder.cpp)
 target_link_libraries(decoder PRIVATE common_lib)
+
+# 5. Serial (Baseline)
+add_executable(compress_serial Image_Lossy_Compression/src/serial/compress_serial.cpp)
+target_link_libraries(compress_serial PRIVATE common_lib)

@@ -1,3 +1,14 @@
+"""
+@file benchmark_runner.py
+@brief Automated HPC Benchmarking and Telemetry Orchestration Pipeline.
+
+Technical Details:
+- Orchestrates Heterogeneous Executables (Serial, OpenMP, CUDA, MPI).
+- Implements Regex-based telemetry parsing for 3-Tier Profiling (Kernel, RLE, Comm).
+- Automates Scalability, Rate-Distortion, and Heterogeneous Overheads extraction.
+- Fuses quantitative fidelity metrics (PSNR/SSIM) decoded from binary bitstreams.
+"""
+
 import os
 import subprocess
 import re
@@ -7,7 +18,7 @@ import sys
 from PIL import Image
 
 # ==============================================================================
-# Path Resolution and Validation
+# Path Resolution and Validation Environment
 # ==============================================================================
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 INNER_DIR = os.path.dirname(SCRIPT_DIR)
@@ -15,124 +26,176 @@ BASE_DIR = os.path.dirname(INNER_DIR)
 BUILD_DIR = os.path.join(BASE_DIR, "build", "Release")
 WORK_DIR = os.path.join(BASE_DIR, "build")
 
+# Executable Targets
 OMP_EXE = os.path.join(BUILD_DIR, "compress_omp.exe")
 CUDA_EXE = os.path.join(BUILD_DIR, "compress_cuda.exe")
-MPI_EXE = "mpiexec"  # MS-MPI executable launcher
+MPI_EXE = "mpiexec"  # MS-MPI execution launcher
 MPI_TARGET = os.path.join(BUILD_DIR, "compress_mpi.exe")
 DECODER_EXE = os.path.join(BUILD_DIR, "decoder.exe")
+SERIAL_EXE = os.path.join(BUILD_DIR, "compress_serial.exe") # [FIXED] Removed trailing backslash
 
-OUTPUT_CSV = "hpc_benchmark_results.csv"
-
-# Concurrency scaling gradients for testing
-OMP_THREADS_TEST = [1, 2, 4, 8, 16]
-MPI_RANKS_TEST = [1, 2, 4, 8]
+# Architecture suffix mapping for decoding correlation
+ARCH_SUFFIX_MAP = {"Serial": "_serial", "OpenMP": "_omp", "CUDA": "_cuda", "MPI": "_mpi"}
 
 # ==============================================================================
-# Log Parsing Logic (Unified Single-Line Parser)
+# Telemetry Parsing Module (3-Tier Profiling Enabled)
 # ==============================================================================
 
 def parse_output(output, arch, cores):
     """
-    Parses standard console output from C++ compression executables using regular expressions.
+    Parses standard console output from C++ executables using advanced regular expressions.
+    Upgraded to capture 3-Tier Profiling (Kernel, RLE, Comm) instead of a monolithic compute time.
     """
     results = []
-    pattern = re.compile(r"Processed:\s+(.*?)\s+\|\s+.*?Compute Time:\s+([\d\.]+)\s+s\s+\|\s+(?:Throughput:\s+([\d\.]+)\s+MP/s\s+\|\s+)?Compression Ratio.*?:\s+([\d\.]+)x?")
+    
+    # Regex designed to strictly match the updated C++ 3-Tier telemetry stdout
+    # Format: Processed: <file> | Kernel_s: <val> | RLE_s: <val> | Comm_s: <val> | Throughput: <val> MP/s | Compression Ratio: <val>x
+    pattern = re.compile(
+        r"Processed:\s+(.*?)\s+\|\s+"
+        r"Kernel_s:\s+([\d\.]+)\s+\|\s+"
+        r"RLE_s:\s+([\d\.]+)\s+\|\s+"
+        r"Comm_s:\s+([\d\.]+)\s+\|\s+"
+        r"Throughput:\s+([\d\.]+)\s+MP/s\s+\|\s+"
+        r"Compression Ratio:\s+([\d\.]+)x"
+    )
     
     for match in pattern.finditer(output):
         filename = match.group(1).strip()
-        compute_time = match.group(2)
-        throughput = match.group(3) if match.group(3) else "N/A"
-        c_ratio = match.group(4)
+        t_kernel = float(match.group(2))
+        t_rle = float(match.group(3))
+        t_comm = float(match.group(4))
+        throughput = match.group(5)
+        c_ratio = match.group(6)
+        
+        # Calculate Total Pipeline Time mathematically to ensure consistency
+        t_total = t_kernel + t_rle + t_comm
         
         results.append({
             "Architecture": arch,
             "Cores/Threads": cores,
             "Filename": filename,     
-            "Compression Time (s)": compute_time,
+            "Kernel Time (s)": f"{t_kernel:.6f}",
+            "RLE Time (s)": f"{t_rle:.6f}",
+            "Comm Time (s)": f"{t_comm:.6f}",
+            "Total Time (s)": f"{t_total:.6f}",
             "Throughput (MP/s)": throughput,
             "Compression Ratio": c_ratio
         })
         
     if not results and "Processed" in output:
-        print(f"    [WARNING] Found output but failed to parse. Raw string:\n{output}")
+        print(f"    [WARNING] Found output but regex matching failed. Raw string divergence:\n{output}")
         
     return results
 
 # ==============================================================================
-# Execution Drivers
+# Execution Driver Module
 # ==============================================================================
 
 def run_architecture_tests(arch_name, cores_list, run_type, in_dir, out_dir, q_factor=15):
     """
-    Executes the specified architecture executable across a list of core configurations.
+    Orchestrates the specified architecture executable across a hardware concurrency gradient.
+    Handles dynamic environmental injections (e.g., OMP_NUM_THREADS) and IPC launchers (mpiexec).
     """
-
-    # in_dir = "../Image_Lossy_Compression/input_images"
-    # out_dir = "../Image_Lossy_Compression/output_images"
     q_str = str(q_factor)
-
     all_results = []
-    print(f"\n[+] Starting {arch_name} Benchmarks...")
+    print(f"\n[+] Initiating {arch_name} Architectural Benchmarks...")
     
     for cores in cores_list:
         if run_type == "omp":
-            print(f"    -> Running with OMP_NUM_THREADS = {cores}")
+            print(f"    -> Dispatching via OpenMP (OMP_NUM_THREADS = {cores})")
             os.environ["OMP_NUM_THREADS"] = str(cores)
             cmd = [OMP_EXE, in_dir, out_dir, q_str]
         elif run_type == "mpi":
-            print(f"    -> Running with mpiexec -n {cores}")
+            print(f"    -> Dispatching via MS-MPI (mpiexec -n {cores})")
             cmd = [MPI_EXE, "-n", str(cores), os.path.join("Release", "compress_mpi.exe"), in_dir, out_dir, q_str]
         elif run_type == "cuda":
-            print("    -> Running CUDA GPU Baseline")
+            print("    -> Dispatching via CUDA (SIMT GPU Execution)")
             cmd = [CUDA_EXE, in_dir, out_dir, q_str]
+        elif run_type == "serial":
+            print(f"    -> Dispatching Pure Serial Baseline")
+            cmd = [SERIAL_EXE, in_dir, out_dir, q_str]
         else:
             break
 
+        # Execute subprocess blockingly and capture stdout telemetry
         result = subprocess.run(cmd, capture_output=True, text=True, cwd=WORK_DIR)
         
         if result.returncode != 0:
-            print(f"    [!] Error running {arch_name} (Cores/Ranks={cores}):\n{result.stderr}")
+            print(f"    [!] Subprocess Fatal Error in {arch_name} (Concurrency={cores}):\n{result.stderr}")
             continue
             
         parsed = parse_output(result.stdout, arch_name, cores)
         all_results.extend(parsed)
-        time.sleep(1) 
+        time.sleep(1) # Cooldown buffer to prevent thermal throttling / OS Jitter
         
     return all_results
 
 # ==============================================================================
-# Workflow Orchestration: Scalability Benchmark Pipeline
+# Fidelity Evaluation Decoder Module
 # ==============================================================================
 
-def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv):
+def run_decoder(input_dir, compressed_dir, output_dir):
     """
-    Executes a fully automated scalability benchmarking pipeline:
-    1. Accepts hardware concurrency gradients as execution parameters.
-    2. Orchestrates multi-architecture test drivers (OpenMP, CUDA, MPI).
-    3. Automatically resolves serial baselines and calculates Speedup & Parallel Efficiency.
-    4. Serializes structured telemetry data into a CSV export file.
+    Executes the universal decompression utility.
+    Extracts and maps quantitative visual fidelity metrics (PSNR, SSIM) from the reconstructed bitstreams.
     """
-    # --- 1. Execute Benchmarks Across Architectures ---
-    results_omp  = run_architecture_tests("OpenMP", omp_threads_list, "omp")
-    results_cuda = run_architecture_tests("CUDA", ["GPU"], "cuda")
-    results_mpi  = run_architecture_tests("MPI", mpi_ranks_list, "mpi")
+    print("\n[+] Initializing Universal Image Decoder & Quality Evaluation (PSNR/SSIM)...")
     
-    final_results = results_omp + results_cuda + results_mpi
+    cmd = [DECODER_EXE, input_dir, compressed_dir, output_dir]
+    result = subprocess.run(cmd, capture_output=True, text=True, cwd=WORK_DIR)
+    
+    if result.returncode != 0:
+        print(f"    [!] Error running Decoder utility:\n{result.stderr}")
+        return {}
+
+    metrics_map = {}
+    pattern = re.compile(r"^(.*?\.myjpeg)\s+\|\s+PSNR:\s+([\d\.]+)\s+dB\s+\|\s+SSIM:\s+([\d\.]+)", re.MULTILINE)
+    
+    for match in pattern.finditer(result.stdout):
+        comp_filename = match.group(1).strip()
+        metrics_map[comp_filename] = {
+            "PSNR (dB)": match.group(2), 
+            "SSIM": match.group(3)
+        }
+        
+    print(f"    -> Successfully evaluated {len(metrics_map)} compressed artifacts.")
+    return metrics_map
+
+# ==============================================================================
+# Benchmark Pipelines
+# ==============================================================================
+
+def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv, image_folder_name):
+    """
+    Scalability Benchmark Pipeline (Amdahl's Law validation).
+    Evaluates execution speedup and efficiency over varying core/rank gradients.
+    """
+    in_dir = f"../Image_Lossy_Compression/input_images/{image_folder_name}"
+    comp_dir = f"../Image_Lossy_Compression/output_images/{image_folder_name}"
+    val_dir = f"../Image_Lossy_Compression/validation_images/{image_folder_name}"
+
+    # 1. Execute Matrix
+    results_serial = run_architecture_tests("Serial", ["1"], "serial", in_dir, comp_dir, 15)
+    results_omp  = run_architecture_tests("OpenMP", omp_threads_list, "omp", in_dir, comp_dir, 15)
+    results_cuda = run_architecture_tests("CUDA", ["GPU"], "cuda", in_dir, comp_dir, 15)
+    results_mpi  = run_architecture_tests("MPI", mpi_ranks_list, "mpi", in_dir, comp_dir, 15)
+
+    final_results = results_serial + results_omp + results_cuda + results_mpi
     
     if not final_results:
-        print("\n[FAILED] No data was collected. Please check your console output.")
+        print("\n[FAILED] Telemetry array is empty. Aborting pipeline.")
         return
 
-    # --- 2. Extract Serial Baseline Execution Times (T_serial) ---
+    # 2. Establish Amdahl's Law Baseline (T_serial)
     baselines = {}
     for r in final_results:
-        if r["Architecture"] == "OpenMP" and str(r["Cores/Threads"]) == "1":
-            baselines[r["Filename"]] = float(r["Compression Time (s)"])
+        if r["Architecture"] == "Serial":
+            baselines[r["Filename"]] = float(r["Total Time (s)"])
             
-    # --- 3. Compute Advanced HPC Scaling Metrics (Speedup & Efficiency) ---
+    # 3. Compute Accelerations Metrics
     for r in final_results:
         filename = r["Filename"]
-        t_par = float(r["Compression Time (s)"])
+        t_par = float(r["Total Time (s)"])
         cores = r["Cores/Threads"]
         
         if filename in baselines:
@@ -140,7 +203,7 @@ def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv):
             speedup = t_ser / t_par if t_par > 0 else 0
             r["Speedup"] = f"{speedup:.4f}"
             
-            if cores == "GPU":
+            if cores == "GPU" or r["Architecture"] == "Serial":
                 r["Efficiency (%)"] = "N/A"
             else:
                 try:
@@ -153,24 +216,12 @@ def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv):
             r["Speedup"] = "N/A"
             r["Efficiency (%)"] = "N/A"
 
-    # ==========================================================================
-    # --- 4. Execute Decoder & Merge Quantitative Fidelity Metrics (PSNR/SSIM) ---
-    # ==========================================================================
-    # Note: Target directories must strictly align with the C++ execution environment layout.
-    in_dir = "../Image_Lossy_Compression/input_images"
-    comp_dir = "../Image_Lossy_Compression/output_images"
-    val_dir = "../Image_Lossy_Compression/validation_images"
-    
+    # 4. Integrate Quantitative Fidelity
     metrics_map = run_decoder(in_dir, comp_dir, val_dir)
     
-    # Map fidelity metrics back to matching telemetry records via filename correlation.
-    arch_suffix_map = {"OpenMP": "_omp", "CUDA": "_cuda", "MPI": "_mpi"}
-    
     for r in final_results:
-        # Construct the compressed file name, e.g., img1_8k_omp.myjpeg
         base_name = os.path.splitext(r["Filename"])[0]
-        arch = r["Architecture"]
-        target_myjpeg = f"{base_name}{arch_suffix_map[arch]}.myjpeg"
+        target_myjpeg = f"{base_name}{ARCH_SUFFIX_MAP[r['Architecture']]}.myjpeg"
         
         if target_myjpeg in metrics_map:
             r["PSNR (dB)"] = metrics_map[target_myjpeg]["PSNR (dB)"]
@@ -179,13 +230,11 @@ def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv):
             r["PSNR (dB)"] = "N/A"
             r["SSIM"] = "N/A"
 
-    # ==========================================================================
-    # --- 4. Export Results to CSV (Include PSNR and SSIM Headers) ---
-    # ==========================================================================
+    # 5. Data Serialization
     keys = [
         "Architecture", "Cores/Threads", "Filename", 
-        "Compression Time (s)", "Throughput (MP/s)", 
-        "Compression Ratio", "Speedup", "Efficiency (%)",
+        "Kernel Time (s)", "RLE Time (s)", "Comm Time (s)", "Total Time (s)", 
+        "Throughput (MP/s)", "Compression Ratio", "Speedup", "Efficiency (%)",
         "PSNR (dB)", "SSIM"
     ]
     
@@ -194,9 +243,16 @@ def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv):
         writer.writeheader()
         writer.writerows(final_results)
         
-    print(f"\n[SUCCESS] Scalability benchmarking complete! Results saved to {output_csv}")
+    print(f"\n[SUCCESS] Scalability pipeline completed. Dumped to {output_csv}")
 
+# ==============================================================================
+# Utility Module
+# ==============================================================================
 def generate_cropped_dataset(source_image_path):
+    """
+    Generates standardized square-cropped validation sets across multiple resolutions.
+    Ensures identical entropy density across spatial scaling benchmarks.
+    """
     resolutions = {
         "720p": (1280, 720),
         "1080p": (1920, 1080),
@@ -206,14 +262,14 @@ def generate_cropped_dataset(source_image_path):
     
     img = Image.open(source_image_path)
     img_w, img_h = img.size
-    print(f"Loaded source image: {source_image_path} ({img_w}x{img_h})")
+    print(f"Loaded source tensor: {source_image_path} ({img_w}x{img_h})")
     
     base_name = os.path.splitext(os.path.basename(source_image_path))[0]
     output_dir = os.path.dirname(source_image_path)
     
     for name, (target_w, target_h) in resolutions.items():
         if target_w > img_w or target_h > img_h:
-            print(f"[!] Warning: Source image too small for {name} ({target_w}x{target_h}). Skipping.")
+            print(f"[!] Warning: Source resolution deficit for {name} ({target_w}x{target_h}). Skipping bounding box.")
             continue
             
         left = (img_w - target_w) / 2
@@ -224,196 +280,36 @@ def generate_cropped_dataset(source_image_path):
         cropped_img = img.crop((left, top, right, bottom))
         output_path = os.path.join(output_dir, f"{base_name}_{name}.png")
         cropped_img.save(output_path)
-        print(f"[+] Saved perfectly unadulterated {name} crop to: {output_path}")
+        print(f"[+] Serialized resolution crop ({name}) to: {output_path}")
 
 # ==============================================================================
-# Quality Evaluation Driver (Decoder)
+# Program Entry Point
 # ==============================================================================
-
-def run_decoder(input_dir, compressed_dir, output_dir):
-    """
-    Executes the decompression and quantitative quality evaluation utility,
-    parsing and returning PSNR and SSIM fidelity metrics.
-    
-    Returns:
-        dict: A mapping where keys are .myjpeg filenames and values are dictionaries
-              containing 'PSNR (dB)' and 'SSIM'.
-    """
-    print("\n[+] Starting Universal Image Decoder & Quality Evaluation (PSNR/SSIM)...")
-    
-    cmd = [DECODER_EXE, input_dir, compressed_dir, output_dir]
-
-    result = subprocess.run(cmd, capture_output=True, text=True, cwd=WORK_DIR)
-    
-    if result.returncode != 0:
-        print(f"    [!] Error running Decoder:\n{result.stderr}")
-        return {}
-
-    # Parse stdout telemetry (e.g., kodim04_omp.myjpeg | PSNR: 35.12 dB | SSIM: 0.9812)
-    metrics_map = {}
-    pattern = re.compile(r"^(.*?\.myjpeg)\s+\|\s+PSNR:\s+([\d\.]+)\s+dB\s+\|\s+SSIM:\s+([\d\.]+)", re.MULTILINE)
-    
-    for match in pattern.finditer(result.stdout):
-        comp_filename = match.group(1).strip()
-        psnr = match.group(2)
-        ssim = match.group(3)
-        metrics_map[comp_filename] = {"PSNR (dB)": psnr, "SSIM": ssim}
-        
-    print(f"    -> Successfully evaluated {len(metrics_map)} compressed artifacts.")
-    return metrics_map
-
-# ==============================================================================
-# Single Image Profiling Pipeline
-# ==============================================================================
-
-def run_single_image_benchmark(q_factor=15):
-    """
-    Executes an isolated, high-performance profiling pipeline on image artifacts.
-    Dynamically maps resolution and baseline execution time per file.
-    
-    Args:
-        q_factor (int): Compression quality factor [1-100]. Defaults to 15.
-    """
-    print("\n" + "="*50)
-    print(" >>> INITIATING IMAGE PROFILING <<<")
-    print("="*50)
-
-    # --- 1. Workspace Configuration & Validation ---
-    in_dir = os.path.join(BASE_DIR, "Image_Lossy_Compression", "input_images", "test_single_image")
-    comp_dir = os.path.join(BASE_DIR, "Image_Lossy_Compression", "output_images", "test_single_image")
-    val_dir = os.path.join(BASE_DIR, "Image_Lossy_Compression", "validation_images", "test_single_image")
-
-    if not os.path.exists(in_dir):
-        print(f"[FATAL ERROR] Input directory missing: {in_dir}")
-        return
-
-    # --- 2. Metadata Extraction (Dynamic Resolution Mapping) ---
-    valid_exts = ('.png', '.jpg', '.jpeg', '.bmp')
-    image_files = [f for f in os.listdir(in_dir) if f.lower().endswith(valid_exts)]
-
-    if not image_files:
-        print(f"[FATAL ERROR] No valid image artifacts found in {in_dir}.")
-        return
-
-    resolution_map = {}
-    for img_name in image_files:
-        try:
-            with Image.open(os.path.join(in_dir, img_name)) as img:
-                resolution_map[img_name] = f"{img.width}x{img.height}"
-        except Exception as e:
-            resolution_map[img_name] = "Unknown"
-            print(f"[WARNING] Failed to extract metadata for {img_name}: {e}")
-    
-    print(f"[+] Successfully mapped resolutions for {len(resolution_map)} images.")
-
-    # --- 3. Hardware Scaling Configurations ---
-    baseline_core = [1]        # Strict serial execution for Amdahl's Law baseline
-    omp_max_core  = [16]       # Saturates all logical CPU cores
-    mpi_max_core  = [8]        # Restricted to physical cores
-    
-    # --- 4. Distributed Compression Benchmarking ---
-    res_baseline = run_architecture_tests("OpenMP", baseline_core, "omp", in_dir, comp_dir, q_factor)
-    res_omp      = run_architecture_tests("OpenMP", omp_max_core, "omp", in_dir, comp_dir, q_factor)
-    res_cuda     = run_architecture_tests("CUDA", ["GPU"], "cuda", in_dir, comp_dir, q_factor)
-    res_mpi      = run_architecture_tests("MPI", mpi_max_core, "mpi", in_dir, comp_dir, q_factor)
-    
-    final_results = res_baseline + res_omp + res_cuda + res_mpi
-    
-    if not final_results:
-        print("[!] Telemetry collection failed. Aborting pipeline.")
-        return
-
-    # --- 5. Quantitative Fidelity Evaluation ---
-    metrics_map = run_decoder(in_dir, comp_dir, val_dir)
-
-    # --- 6. Data Fusion & Scaling Metrics Calculation ---
-    baselines = {}
-    for r in res_baseline:
-        if str(r["Cores/Threads"]) == "1":
-            baselines[r["Filename"]] = float(r["Compression Time (s)"])
-
-    arch_suffix_map = {"OpenMP": "_omp", "CUDA": "_cuda", "MPI": "_mpi"}
-    
-    for r in final_results:
-        filename = r["Filename"]
-        cores = r["Cores/Threads"]
-        t_par = float(r["Compression Time (s)"])
-
-        # Enforce strict filename-based resolution mapping
-        r["Resolution"] = resolution_map.get(filename, "Unknown")
-
-        # Extract dedicated baseline execution time via filename correlation and compute speedup
-        if filename in baselines:
-            t_serial = baselines[filename]
-            r["Baseline Time (s)"] = f"{t_serial:.6f}"
-            
-            speedup = t_serial / t_par if t_par > 0 else 0
-            r["Speedup"] = f"{speedup:.4f}"
-            
-            if cores == "GPU":
-                r["Efficiency (%)"] = "N/A"
-            else:
-                try:
-                    c_num = int(cores)
-                    efficiency = (speedup / c_num) * 100
-                    r["Efficiency (%)"] = f"{efficiency:.2f}%"
-                except ValueError:
-                    r["Efficiency (%)"] = "N/A"
-        else:
-            r["Baseline Time (s)"] = "N/A"
-            r["Speedup"] = "N/A"
-            r["Efficiency (%)"] = "N/A"
-                
-        # Map quantitative fidelity metrics
-        base_name = os.path.splitext(filename)[0]
-        arch = r["Architecture"]
-        target_myjpeg = f"{base_name}{arch_suffix_map[arch]}.myjpeg"
-        
-        if target_myjpeg in metrics_map:
-            r["PSNR (dB)"] = metrics_map[target_myjpeg]["PSNR (dB)"]
-            r["SSIM"] = metrics_map[target_myjpeg]["SSIM"]
-        else:
-            r["PSNR (dB)"] = "N/A"
-            r["SSIM"] = "N/A"
-
-    # --- 7. I/O Serialization (CSV Export) ---
-    single_out_csv = "hpc_single_image_results.csv"
-
-    keys = [
-        "Architecture", "Cores/Threads", "Filename", "Resolution",
-        "Baseline Time (s)", "Compression Time (s)", "Throughput (MP/s)",
-        "Compression Ratio", "Speedup", "Efficiency (%)",
-        "PSNR (dB)", "SSIM"
-    ]
-    
-    with open(single_out_csv, 'w', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=keys)
-        writer.writeheader()
-        writer.writerows(final_results)
-        
-    print(f"\n[SUCCESS] Profiling complete! Artifacts serialized to {single_out_csv}")
-
-# ==============================================================================
-# Main Pipeline Execution
-# ==============================================================================
-
 if __name__ == "__main__":
-    print(f"[DEBUG] Target Build Directory: {BUILD_DIR}")
+    print(f"[DEBUG] Target CMake Release Directory: {BUILD_DIR}")
 
     if not os.path.exists(OMP_EXE):
-        print(f"\n[FATAL ERROR] Executable not found: {OMP_EXE}")
-        print("Please check your CMake build path or recompile the project.")
+        print(f"\n[FATAL ERROR] Executable target missing: {OMP_EXE}")
+        print("Resolve CMake build pathways or trigger re-compilation.")
         sys.exit(1)
 
     print("=" * 60)
-    print(" HPC Image Compression - Automated Benchmarking Pipeline")
+    print(" HPC Image Compression - Automated Telemetry Pipeline")
     print("=" * 60)
 
-    # omp_scaling_gradients = [1, 2, 4, 8, 16]
-    # mpi_scaling_gradients = [1, 2, 4, 8]
-    
-    # run_scaling_benchmark(omp_scaling_gradients, mpi_scaling_gradients, OUTPUT_CSV)
+    # run_scaling_benchmark(
+    #     omp_threads_list=[16], 
+    #     mpi_ranks_list=[8], 
+    #     output_csv="test_single_image_results.csv", 
+    #     image_folder_name="test_single_image"
+    # )
 
-    # in_dir = os.path.join(BASE_DIR, "Image_Lossy_Compression", "input_images", "test_single_image")
-    # print(in_dir)
-    run_single_image_benchmark(q_factor=15)
+    omp_scaling_gradients = [1, 2, 4, 8, 16]
+    mpi_scaling_gradients = [1, 2, 4, 8, 16] 
+
+    run_scaling_benchmark(
+        omp_threads_list=omp_scaling_gradients, 
+        mpi_ranks_list=mpi_scaling_gradients, 
+        output_csv="results/scaling_efficiency_results.csv", 
+        image_folder_name="test_core_efficiency"
+    )

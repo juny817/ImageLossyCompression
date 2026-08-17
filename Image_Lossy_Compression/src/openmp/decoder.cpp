@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
         int width = 0, height = 0;
 
         // Candidate suffixes mapping different parallel architectures and baseline routes
-        std::vector<std::string> suffixes = { "_omp", "_cuda", "_mpi", "" };
+        std::vector<std::string> suffixes = { "_serial", "_omp", "_cuda", "_mpi", "" };
 
         // Iterate through all candidate compressed variants for the current source image
         for (const auto& suffix : suffixes) {

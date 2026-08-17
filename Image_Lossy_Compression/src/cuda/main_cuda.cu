@@ -1,4 +1,16 @@
-﻿#include <iostream>
+﻿/**
+ * @file main_cuda.cpp
+ * @brief CUDA-accelerated implementation of Lossy Image Compression.
+ *
+ * Technical Details:
+ * - Leverages Heterogeneous computing (CPU + GPU).
+ * - Implements 3-Tier Fine-Grained Profiling:
+ *   1. T_kernel: Time spent on GPU SIMT for 2D-DCT and Quantization.
+ *   2. T_rle: Time spent on CPU serial Run-Length Encoding (Branch-heavy).
+ *   3. T_comm: Time spent on PCIe bus data transfers (Host<->Device).
+ */
+
+#include <iostream>
 #include <vector>
 #include <string>
 #include <filesystem>
@@ -27,18 +39,23 @@ struct MyJpegHeader {
 extern const float STD_QUANT_TABLE[64];
 extern const float STD_CHROMA_QUANT_TABLE[64];
 
+// =============================================================================
 // External CUDA interface functions (linked via NVCC)
+// Signature updated to capture T_kernel and T_comm via pass-by-reference.
+// =============================================================================
 void copy_constants_to_gpu();
-void run_dct_quantize_on_gpu(const std::vector<float>& h_input, std::vector<float>& h_output, const float* h_q_table, int width, int height);
+void run_dct_quantize_on_gpu(const std::vector<float>& h_input,
+    std::vector<float>& h_output,
+    const float* h_q_table,
+    int width, int height,
+    double& out_time_kernel, // Maps to GPU Kernel Execution
+    double& out_time_comm);  // Maps to PCIe Transfer Overhead
 
 // -----------------------------------------------------------------------------
 // Main Execution
 // -----------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
-    /*std::string input_dir = "../Image_Lossy_Compression/input_images";
-    std::string output_dir = "../Image_Lossy_Compression/output_images";*/
-
     if (argc != 4) {
         std::cerr << "[FATAL] Invalid arguments.\n"
             << "Usage: " << argv[0] << " <input_dir> <output_dir> <quality_factor>\n"
@@ -70,12 +87,11 @@ int main(int argc, char** argv) {
         fs::create_directories(output_dir);
     }
 
-    std::cout << "[HPC Pipeline] Booting CUDA Transition Pipeline (Color 3-Channel Route)..." << std::endl;
+    std::cout << "[HPC Pipeline] Booting CUDA Heterogeneous Pipeline (PCIe-Bound Architecture)..." << std::endl;
 
     // --- GPU Initialization ---
     // Select the primary CUDA device and load lookup tables into GPU Constant Memory
-    CHECK_CUDA_ERROR(cudaSetDevice(0));
-
+    cudaSetDevice(0);
     copy_constants_to_gpu();
 
     for (const auto& entry : fs::directory_iterator(input_dir)) {
@@ -93,7 +109,6 @@ int main(int argc, char** argv) {
         }
 
         // --- Configuration & Quantization Setup ---
-        // int quality_factor = 15;
         int scale = (quality_factor < 50) ? (5000 / quality_factor) : (200 - quality_factor * 2);
 
         float scaled_q_table_Y[64];
@@ -106,9 +121,8 @@ int main(int argc, char** argv) {
         }
 
         const int total_elements = width * height;
-
         const double megapixels = static_cast<double>(total_elements) / 1000000.0;
-        
+
         // --- Memory Allocation ---
         std::vector<float> quantized_Y(total_elements, 0.0f);
         std::vector<float> quantized_Cb(total_elements, 0.0f);
@@ -123,37 +137,50 @@ int main(int argc, char** argv) {
         bitstream_Cb.reserve(total_elements / 2);
         bitstream_Cr.reserve(total_elements / 2);
 
-        // ==========================================
-        // Profiling Start: Parallel Compute Phase
-        // ==========================================
-        const auto start_time = std::chrono::high_resolution_clock::now();
+        // =====================================================================
+        // 3-Tier Profiling Initialization
+        // =====================================================================
+        double time_kernel_s = 0.0; // T_kernel: GPU SIMT Execution
+        double time_rle_s = 0.0; // T_rle: CPU Serial Execution
+        double time_comm_s = 0.0; // T_comm: PCIe Data Transfer
 
-        // Phase II & III: 2D-DCT and Quantization accelerated by CUDA
+        // ---------------------------------------------------------------------
+        // Tier 1 & 3: Kernel Execution & PCIe Transfer
+        // ---------------------------------------------------------------------
         // Data is dispatched to GPU VRAM, processed via SIMT architecture, and retrieved.
-        run_dct_quantize_on_gpu(input_Y, quantized_Y, scaled_q_table_Y, width, height);
-        run_dct_quantize_on_gpu(input_Cb, quantized_Cb, scaled_q_table_C, width, height);
-        run_dct_quantize_on_gpu(input_Cr, quantized_Cr, scaled_q_table_C, width, height);
+        // Telemetry is dynamically accumulated inside the wrapper function.
+        run_dct_quantize_on_gpu(input_Y, quantized_Y, scaled_q_table_Y, width, height, time_kernel_s, time_comm_s);
+        run_dct_quantize_on_gpu(input_Cb, quantized_Cb, scaled_q_table_C, width, height, time_kernel_s, time_comm_s);
+        run_dct_quantize_on_gpu(input_Cr, quantized_Cr, scaled_q_table_C, width, height, time_kernel_s, time_comm_s);
 
-        // ==========================================
-        // End Time Count
-        // ==========================================
-        auto end_time = std::chrono::high_resolution_clock::now();
+        // ---------------------------------------------------------------------
+        // Tier 2: Run-Length Encoding (Branch-Heavy CPU Fallback)
+        // ---------------------------------------------------------------------
+        // Executed sequentially on the CPU due to strong data dependencies preventing SIMT.
+        auto rle_start = std::chrono::high_resolution_clock::now();
 
-        // Phase IV: Run-Length Encoding (RLE)
-        // Executed sequentially on the CPU due to strong data dependencies preventing SIMT parallelization.
         encode_slice_rle(quantized_Y, bitstream_Y, 0, total_elements);
         encode_slice_rle(quantized_Cb, bitstream_Cb, 0, total_elements);
         encode_slice_rle(quantized_Cr, bitstream_Cr, 0, total_elements);
 
-        // --- Metrics Calculation ---
-        std::chrono::duration<double> diff = end_time - start_time;
+        auto rle_end = std::chrono::high_resolution_clock::now();
+        time_rle_s = std::chrono::duration<double>(rle_end - rle_start).count();
+
+        // =====================================================================
+        // Profiling End & Metrics Calculation
+        // =====================================================================
+        const double total_pipeline_time = time_kernel_s + time_rle_s + time_comm_s;
         const long long total_tokens = bitstream_Y.size() + bitstream_Cb.size() + bitstream_Cr.size();
         const double compression_ratio = static_cast<double>(total_elements * 3) / (total_tokens > 0 ? total_tokens : 1);
 
-        const double throughput_mps = megapixels / (diff.count() > 0.0 ? diff.count() : 1e-9);
+        const double throughput_mps = megapixels / (total_pipeline_time > 0.0 ? total_pipeline_time : 1e-9);
 
-        std::cout << "Processed: " << filename
-            << " | CUDA Compute Time: " << diff.count() << " s"
+        // OUTPUT MODIFICATION: Updated to expose 3-Tier Breakdown
+        std::cout << std::fixed << std::setprecision(6)
+            << "Processed: " << filename
+            << " | Kernel_s: " << time_kernel_s
+            << " | RLE_s: " << time_rle_s
+            << " | Comm_s: " << time_comm_s
             << " | Throughput: " << throughput_mps << " MP/s"
             << " | Compression Ratio: " << compression_ratio << "x\n";
 
