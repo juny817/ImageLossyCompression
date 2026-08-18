@@ -1,20 +1,31 @@
 ﻿/**
  * @file utils.cpp
- * @brief Core image processing, 2D Discrete Cosine Transform (DCT), Quantization,
- *        and Entropy Coding routines for the HPC Lossy Compression pipeline.
+ * @brief Core arithmetic and algorithmic subroutines for the HPC Lossy Compression pipeline.
+ *
+ * @details
+ * Encapsulates highly optimized implementations of the 2D Discrete Cosine Transform (DCT),
+ * Quantization, Inverse IDCT, and Entropy Coding (RLE & Huffman).
+ * Designed as a stateless, thread-safe library to safely serve both sequential (Serial)
+ * and concurrent (OpenMP, CUDA, MPI) execution topologies.
  */
 
 #include "utils.hpp"
 #include <iostream>
+#include <cmath>     // Required for std::round, std::abs
+#include <algorithm> // Required for std::clamp
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
  // =============================================================================
- // Global Constants and Lookup Tables (Immutable Reference Data)
+ // Global Constants and Immutable Lookup Tables (LUTs)
  // =============================================================================
 
-/// @brief Standard JPEG Luminance Quantization Table (Annex K.1). Do not modify.
+ /**
+  * @brief Standard JPEG Luminance (Luma) Quantization Matrix.
+  * @note Derived from ITU-T T.81 (Annex K.1). Represents the baseline perceptual
+  *       thresholds for human vision sensitivity to spatial frequencies.
+  */
 const float STD_QUANT_TABLE[64] = {
     16, 11, 10, 16, 24, 40, 51, 61,
     12, 12, 14, 19, 26, 58, 60, 55,
@@ -26,10 +37,33 @@ const float STD_QUANT_TABLE[64] = {
     72, 92, 95, 98, 112, 100, 103, 99
 };
 
-/// @brief Normalization factor lookup table for 1D/2D DCT basis functions.
+/**
+ * @brief Standard JPEG Chrominance (Chroma) Quantization Matrix.
+ * @note Imposes significantly harsher quantization on color channels, exploiting
+ *       the human eye's lower sensitivity to high-frequency color variations.
+ */
+const float STD_CHROMA_QUANT_TABLE[64] = {
+    17, 18, 24, 47, 99, 99, 99, 99,
+    18, 21, 26, 66, 99, 99, 99, 99,
+    24, 26, 56, 99, 99, 99, 99, 99,
+    47, 66, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99
+};
+
+/**
+ * @brief Orthogonal normalization factors for 1D/2D DCT basis functions.
+ * @details C(u) = 1/sqrt(2) for u=0, and 1.0 for u>0.
+ */
 const float C_LUT[8] = { 0.70710678118f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
-/// @brief Precomputed Cosine Lookup Table for accelerated 8x8 DCT/IDCT transformations.
+/**
+ * @brief Precomputed Cosine Basis Lookup Table for 8x8 spatial-frequency conversions.
+ * @details Drastically eliminates transcendental trigonometric ALU overhead during
+ *          tight inner-loop matrix multiplications.
+ */
 const float COS_LUT[8][8] = {
     { 1.00000f,  0.98079f,  0.92388f,  0.83147f,  0.70711f,  0.55557f,  0.38268f,  0.19509f },
     { 1.00000f,  0.83147f,  0.38268f, -0.19509f, -0.70711f, -0.98079f, -0.92388f, -0.55557f },
@@ -41,7 +75,11 @@ const float COS_LUT[8][8] = {
     { 1.00000f, -0.98079f,  0.92388f, -0.83147f,  0.70711f, -0.55557f,  0.38268f, -0.19509f }
 };
 
-/// @brief Standard JPEG Zig-Zag reordering index mapping for 8x8 blocks.
+/**
+ * @brief Standard JPEG Zig-Zag traversal index map.
+ * @details Reorders the 8x8 DCT coefficients into a 1D array to maximize
+ *          contiguous sequences of high-frequency zeros for optimal RLE compression.
+ */
 const int ZIGZAG_ORDER[64] = {
      0,  1,  8, 16,  9,  2,  3, 10,
     17, 24, 32, 25, 18, 11,  4,  5,
@@ -53,10 +91,10 @@ const int ZIGZAG_ORDER[64] = {
     53, 60, 61, 54, 47, 55, 62, 63
 };
 
+// --- Huffman Encoding Primitive Tables ---
 const unsigned int STD_HUFFMAN_DC_CODES[12] = {
     0x00, 0x02, 0x03, 0x03, 0x04, 0x05, 0x06, 0x0E, 0x1E, 0x3E, 0x7E, 0xFE
 };
-
 const int STD_HUFFMAN_DC_LENGTHS[12] = {
     2, 3, 3, 3, 3, 3, 4, 5, 6, 7, 8, 9
 };
@@ -79,7 +117,6 @@ const unsigned int STD_HUFFMAN_AC_CODES[256] = {
     0x00, 0x18, 0x1FD, 0x7FB, 0xFFD2, 0xFFD3, 0xFFD4, 0xFFD5, 0xFFD6, 0xFFD7, 0xFFD8, 0, 0, 0, 0, 0,
     0x01, 0x19, 0x1FE, 0x7FC, 0xFFD9, 0xFFDA, 0xFFDB, 0xFFDC, 0xFFDD, 0xFFDE, 0xFFDF, 0, 0, 0, 0, 0
 };
-
 const int STD_HUFFMAN_AC_LENGTHS[256] = {
     4, 0, 2, 3, 4, 5, 7, 8, 10, 16, 16, 0, 0, 0, 0, 0,
     0, 2, 4, 5, 7, 9, 11, 16, 16, 16, 16, 0, 0, 0, 0, 0,
@@ -99,78 +136,37 @@ const int STD_HUFFMAN_AC_LENGTHS[256] = {
     11, 10, 10, 11, 16, 16, 16, 16, 16, 16, 16, 0, 0, 0, 0, 0
 };
 
-/// @brief Standard JPEG Chrominance Quantization Table (Annex K.1).
-const float STD_CHROMA_QUANT_TABLE[64] = {
-    17, 18, 24, 47, 99, 99, 99, 99,
-    18, 21, 26, 66, 99, 99, 99, 99,
-    24, 26, 56, 99, 99, 99, 99, 99,
-    47, 66, 99, 99, 99, 99, 99, 99,
-    99, 99, 99, 99, 99, 99, 99, 99,
-    99, 99, 99, 99, 99, 99, 99, 99,
-    99, 99, 99, 99, 99, 99, 99, 99,
-    99, 99, 99, 99, 99, 99, 99, 99
-};
-
 // =============================================================================
 // Core Algorithm Implementations
 // =============================================================================
 
-/// @brief Loads an image from disk, forces 3-channel RGB decoding, and performs 
-///        Color Space Conversion (CSC) from RGB to YCbCr using Rec. 601 standards.
-bool load_image_from_file(const char* filepath,
-    std::vector<float>& out_Y,
-    std::vector<float>& out_Cb,
-    std::vector<float>& out_Cr,
-    int& out_width, int& out_height) {
-    int img_w, img_h, channels;
-    
-    // Force loading into a 3-channel RGB interleaved buffer
-    unsigned char* data = stbi_load(filepath, &img_w, &img_h, &channels, 3);
-    if (!data) return false;
-
-    // Truncate dimensions to be exact multiples of 8 to prevent macroblock boundary faults
-    out_width = img_w - (img_w % 8);
-    out_height = img_h - (img_h % 8);
-    int total_elements = out_width * out_height;
-
-    out_Y.resize(total_elements);
-    out_Cb.resize(total_elements);
-    out_Cr.resize(total_elements);
-
-    // Pixel-wise Color Space Conversion: RGB to YCbCr (Rec. 601)
-    for (int y = 0; y < out_height; ++y) {
-        for (int x = 0; x < out_width; ++x) {
-            int src_idx = (y * img_w + x) * 3;
-            int dest_idx = y * out_width + x;
-
-            float R = data[src_idx];
-            float G = data[src_idx + 1];
-            float B = data[src_idx + 2];
-
-            out_Y[dest_idx] = 0.299f * R + 0.587f * G + 0.114f * B;
-            out_Cb[dest_idx] = -0.1687f * R - 0.3313f * G + 0.5f * B + 128.0f;
-            out_Cr[dest_idx] = 0.5f * R - 0.4187f * G - 0.0813f * B + 128.0f;
-        }
-    }
-    stbi_image_free(data);
-    return true;
-}
-
-/// @brief Performs Forward 2D Discrete Cosine Transform (DCT) and coefficient quantization 
-///        on a single 8x8 macroblock.
+/**
+ * @brief Executes Forward 2D Discrete Cosine Transform (DCT) and static Quantization
+ *        on a specific 8x8 macroblock within the global spatial plane.
+ *
+ * @param input_image 1D continuous array representing the global spatial image plane.
+ * @param quantized_buffer Destination buffer for the transformed frequency coefficients.
+ * @param q_table Scaled quantization matrix specific to the current plane (Luma/Chroma).
+ * @param width Global spatial width stride.
+ * @param start_x Macroblock anchor X-coordinate.
+ * @param start_y Macroblock anchor Y-coordinate.
+ * @return Total count of zeroed AC/DC coefficients post-quantization (used for entropy profiling).
+ */
 int forward_dct_quantize_block(const std::vector<float>& input_image, std::vector<float>& quantized_buffer, const float* q_table, int width, int start_x, int start_y) {
     float local_block[8][8];
     float dct_block[8][8] = { 0.0f };
     int zero_count = 0;
 
-    // Step 1: Extract 8x8 block and perform level shift (subtract 128 for centering)
+    // --- Step 1: Spatial Extraction & DC Level Shifting ---
+    // Translates the unsigned integer range [0, 255] into a symmetric spectrum [-128, 127]
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
             local_block[y][x] = input_image[(start_y + y) * width + (start_x + x)] - 128.0f;
         }
     }
 
-    // Step 2: Row-wise 1D DCT transformation using precomputed cosine lookups
+    // --- Step 2: Row-wise 1D DCT Transformation ---
+    // Exploits matrix separability to reduce complexity from O(N^4) to O(N^3)
     float temp_block[8][8] = { 0.0f };
     for (int y = 0; y < 8; ++y) {
         for (int u = 0; u < 8; ++u) {
@@ -182,7 +178,7 @@ int forward_dct_quantize_block(const std::vector<float>& input_image, std::vecto
         }
     }
 
-    // Step 3: Column-wise 1D DCT transformation to complete the 2D DCT pipeline
+    // --- Step 3: Column-wise 1D DCT Synthesis ---
     for (int u = 0; u < 8; ++u) {
         for (int v = 0; v < 8; ++v) {
             float sum = 0.0f;
@@ -193,31 +189,44 @@ int forward_dct_quantize_block(const std::vector<float>& input_image, std::vecto
         }
     }
 
-    // Step 4: Quantize coefficients using the provided quantization matrix and track zeros
+    // --- Step 4: Lossy Frequency Quantization ---
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
+            // Apply aggressive scalar division and rounding to truncate high-frequency fidelity
             float quantized_val = std::round(dct_block[y][x] / q_table[y * 8 + x]);
             quantized_buffer[(start_y + y) * width + (start_x + x)] = quantized_val;
-            if (quantized_val == 0.0f) zero_count++;
+
+            if (quantized_val == 0.0f) {
+                zero_count++;
+            }
         }
     }
     return zero_count;
 }
 
-/// @brief Performs Inverse Quantization and Inverse 2D Discrete Cosine Transform (IDCT) 
-///        to reconstruct spatial pixels from a quantized 8x8 block.
+/**
+ * @brief Performs Inverse Quantization and Inverse 2D-DCT (IDCT) to reconstruct
+ *        the spatial pixel domain from encoded frequency coefficients.
+ *
+ * @param quantized_buffer Source 1D buffer containing frequency coefficients.
+ * @param reconstructed_buffer Destination spatial domain matrix.
+ * @param q_table Scaled quantization matrix used during the forward encoding pass.
+ * @param width Global spatial width stride.
+ * @param start_x Macroblock anchor X-coordinate.
+ * @param start_y Macroblock anchor Y-coordinate.
+ */
 void inverse_idct_block(const std::vector<float>& quantized_buffer, std::vector<float>& reconstructed_buffer, const float* q_table, int width, int start_x, int start_y) {
     float dequantized_block[8][8];
     float temp_block[8][8] = { 0.0f };
 
-    // Step 1: Dequantize coefficients back to frequency domain approximation
+    // --- Step 1: Inverse Frequency Dequantization ---
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
             dequantized_block[y][x] = quantized_buffer[(start_y + y) * width + (start_x + x)] * q_table[y * 8 + x];
         }
     }
 
-    // Step 2: Row-wise inverse transform synthesis
+    // --- Step 2: Row-wise 1D Inverse Synthesis ---
     for (int u = 0; u < 8; ++u) {
         for (int y = 0; y < 8; ++y) {
             float sum = 0.0f;
@@ -228,24 +237,33 @@ void inverse_idct_block(const std::vector<float>& quantized_buffer, std::vector<
         }
     }
 
-    // Step 3: Column-wise inverse transform and final level shift restoration [0, 255]
+    // --- Step 3: Column-wise IDCT and Level Shift Restoration ---
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
             float sum = 0.0f;
             for (int u = 0; u < 8; ++u) {
                 sum += C_LUT[u] * temp_block[y][u] * COS_LUT[x][u];
             }
+            // Restore DC level shifting (+128)
             float pixel_val = 0.5f * sum + 128.0f;
 
-            // Clamp pixel bounds to valid 8-bit image range
+            // Clamping forces the floating-point anomalies back into strict 8-bit [0, 255] bounds
             pixel_val = std::clamp(pixel_val, 0.0f, 255.0f);
             reconstructed_buffer[(start_y + y) * width + (start_x + x)] = pixel_val;
         }
     }
 }
 
-/// @brief Encodes a designated 1D slice of quantized buffer using Run-Length Encoding (RLE).
+/**
+ * @brief Executes stateless Run-Length Encoding (RLE) on an isolated 1D frequency slice.
+ *
+ * @param quantized_buffer Contiguous matrix of 2D-DCT coefficients.
+ * @param local_bitstream Thread-local structure to accumulate variable-length zero runs.
+ * @param start_idx Thread execution domain boundary (inclusive).
+ * @param end_idx Thread execution domain boundary (exclusive).
+ */
 void encode_slice_rle(const std::vector<float>& quantized_buffer, std::vector<RLE_Token>& local_bitstream, int start_idx, int end_idx) {
+    // Heuristic reserve to mitigate catastrophic std::vector reallocation stalls
     local_bitstream.reserve((end_idx - start_idx) / 4);
     int current_run = 0;
 
@@ -260,13 +278,19 @@ void encode_slice_rle(const std::vector<float>& quantized_buffer, std::vector<RL
         }
     }
 
-    // Flush trailing zero-runs at slice boundaries
+    // Guarantee that boundary trailing zeros are securely flushed into the stream
     if (current_run > 0) {
         local_bitstream.push_back({ current_run, 0.0f });
     }
 }
 
-/// @brief Computes Variable Length Integer (VLI) representation for entropy encoding.
+/**
+ * @brief Translates an integer coefficient into Variable Length Integer (VLI) protocol bits.
+ *
+ * @param value Raw frequency differential/coefficient.
+ * @param vli_code Output bitwise integer holding the VLI payload.
+ * @param vli_size Total active bit-width occupied by the code.
+ */
 void get_vli(int value, unsigned int& vli_code, int& vli_size) {
     if (value == 0) {
         vli_size = 0;
@@ -281,6 +305,7 @@ void get_vli(int value, unsigned int& vli_code, int& vli_size) {
         abs_val >>= 1;
     }
 
+    // Map negative magnitude bits using ones' complement paradigm mapping
     if (value > 0) {
         vli_code = static_cast<unsigned int>(value);
     }
@@ -289,12 +314,18 @@ void get_vli(int value, unsigned int& vli_code, int& vli_size) {
     }
 }
 
-/// @brief Encodes an 8x8 quantized frequency block into standardized Huffman bitstream tokens.
+/**
+ * @brief Transmutes an 8x8 AC/DC block into optimized Huffman encoding payloads.
+ *
+ * @param block Local memory array populated with zig-zag reordered block data.
+ * @param dc_pred Reference holding the sequential state logic for Delta PCM encoding.
+ * @param writer Stream orchestrator mutating logical payloads into byte-aligned disk formats.
+ */
 void encode_8x8_block_to_bitstream(const int* block, int& dc_pred, BitWriter& writer) {
-    // Differential pulse code modulation (DPCM) encoding for DC coefficient
+    // --- Phase 1: Differential Pulse Code Modulation (DPCM) for DC ---
     int dc_val = block[0];
     int diff = dc_val - dc_pred;
-    dc_pred = dc_val;
+    dc_pred = dc_val; // State mutation for the next sequence evaluation
 
     unsigned int vli_code;
     int vli_size;
@@ -303,7 +334,7 @@ void encode_8x8_block_to_bitstream(const int* block, int& dc_pred, BitWriter& wr
     writer.write_bits(STD_HUFFMAN_DC_CODES[vli_size], STD_HUFFMAN_DC_LENGTHS[vli_size]);
     writer.write_bits(vli_code, vli_size);
 
-    // Sequential encoding for AC coefficients following zig-zag trajectory
+    // --- Phase 2: Sequential RLE/Huffman Fusion for AC Coefficients ---
     int run = 0;
     for (int i = 1; i < 64; ++i) {
         int val = block[ZIGZAG_ORDER[i]];
@@ -312,7 +343,7 @@ void encode_8x8_block_to_bitstream(const int* block, int& dc_pred, BitWriter& wr
             run++;
         }
         else {
-            // Handle runs exceeding 16 consecutive zeros using ZRL (Zero Run Length) symbols
+            // Mitigate Zero Run Length (ZRL) bounds by injecting standard 0xF0 markers
             while (run >= 16) {
                 writer.write_bits(STD_HUFFMAN_AC_CODES[0xF0], STD_HUFFMAN_AC_LENGTHS[0xF0]);
                 run -= 16;
@@ -325,7 +356,7 @@ void encode_8x8_block_to_bitstream(const int* block, int& dc_pred, BitWriter& wr
         }
     }
 
-    // Emit End-of-Block (EOB) marker if trailing coefficients are all zero
+    // Emit standard End-of-Block (EOB) terminator to truncate high-frequency zero tails
     if (run > 0) {
         writer.write_bits(STD_HUFFMAN_AC_CODES[0x00], STD_HUFFMAN_AC_LENGTHS[0x00]);
     }

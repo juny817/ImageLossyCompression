@@ -6,7 +6,6 @@
 #include <filesystem>
 #include <cuda_runtime.h>
 
-
 // =============================================================================
 // Global Constants External Linkage Declarations
 // =============================================================================
@@ -90,12 +89,6 @@ void check(cudaError_t err, const char* const func, const char* const file, cons
 // =============================================================================
 // Core Pipeline Function Prototypes
 // =============================================================================
-
-bool load_image_from_file(const char* filepath,
-    std::vector<float>& out_Y,
-    std::vector<float>& out_Cb,
-    std::vector<float>& out_Cr,
-    int& out_width, int& out_height);
 
 int forward_dct_quantize_block(const std::vector<float>& input_image, std::vector<float>& quantized_buffer, const float* q_table, int width, int start_x, int start_y);
 
