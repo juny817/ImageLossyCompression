@@ -1,13 +1,13 @@
 """
 @file plot_speedup.py
-@brief Generates a publication-grade Grouped Bar Chart for Execution Speedup.
+@brief Generates a publication-grade Line Chart for Execution Speedup.
 
 Technical Details:
 - Parses Amdahl's Law Speedup metrics from 'test_single_image_results.csv'.
-- Maps acceleration ratios (Speedup = T_serial / T_parallel) across scaling resolutions.
+- Maps acceleration ratios (Speedup = T_serial / T_parallel) across exponentially scaling workloads.
 - Injects a critical Y=1.0 Reference Line to instantly visualize Parallel Slowdown.
 - Formats numerical annotations with an 'x' suffix (e.g., 8.15x) for academic rigor.
-- Repositions the legend strictly outside the plotting area to prevent data occlusion.
+- Features Anti-Collision Compass Clustering for overlapping data points.
 """
 
 import pandas as pd
@@ -19,10 +19,15 @@ import os
 def extract_resolution(filename):
     """Parses standard resolution nomenclature from the artifact filename."""
     name = str(filename).lower()
+    if '480p' in name: return '480p'
     if '720p' in name: return '720p'
     if '1080p' in name: return '1080p'
     if '1440p' in name: return '1440p'
+    if '1800p' in name: return '1800p'
     if '4k' in name: return '4K'
+    if '5k' in name: return '5K'
+    if '6k' in name: return '6K'
+    if '7k' in name: return '7K'
     if '8k' in name: return '8K'
     return 'Unknown'
 
@@ -52,7 +57,8 @@ def generate_speedup_chart(csv_path="results/test_single_image_results.csv", out
 
     df['Config'] = df.apply(get_config_label, axis=1)
 
-    res_order = ['720p', '1080p', '1440p', '4K', '8K']
+    # Updated to strict 10-resolution gradient
+    res_order = ['480p', '720p', '1080p', '1440p', '1800p', '4K', '5K', '6K', '7K', '8K']
     arch_order = [
         'Baseline (1-Core)', 
         'OpenMP (16 Threads)', 
@@ -71,54 +77,95 @@ def generate_speedup_chart(csv_path="results/test_single_image_results.csv", out
     }
 
     # --- 3. Plotting Execution ---
-    print("[*] Rendering Speedup Grouped Bar Chart...")
+    print("[*] Rendering Speedup Line Chart...")
     
     sns.set_theme(style="whitegrid")
     plt.figure(figsize=(14, 7))
     
-    # Create grouped bar chart
-    ax = sns.barplot(
+    # Create Line Chart
+    ax = sns.lineplot(
         data=df, 
         x='Resolution', 
         y='Speedup', 
         hue='Config',
         hue_order=arch_order,
         palette=palette,
-        edgecolor='black',
-        linewidth=1,
-        zorder=3 # Ensures bars are drawn above the grid lines
+        marker='o', 
+        markersize=9, 
+        linewidth=2.5,
+        err_style=None,
+        zorder=3
     )
     
     # =========================================================================
     # CRITICAL ACADEMIC ADDITION: Amdahl's Law Y=1.0 Baseline
     # =========================================================================
     ax.axhline(1.0, color='#c0392b', linestyle='--', linewidth=2, zorder=2, alpha=0.8)
-    ax.text(-0.4, 1.05, "T_serial Baseline (1.0x)", color='#c0392b', fontweight='bold', fontsize=10)
+    ax.text(-0.2, 1.1, "T_serial Baseline (1.0x)", color='#c0392b', fontweight='bold', fontsize=10)
 
-    # --- 4. Smart Annotation Engine ---
-    for p in ax.patches:
-        val = p.get_height()
-        # Annotate if valid (even if < 1.0, to explicitly show the MPI slowdown)
-        if not np.isnan(val) and val > 0.01:
-            ax.annotate(
-                f"{val:.2f}x", 
-                (p.get_x() + p.get_width() / 2., val), 
-                ha='center', va='bottom', 
-                fontsize=9, fontweight='bold', color='#2c3e50',
-                xytext=(0, 4), textcoords='offset points', rotation=45
-            )
+    # --- 4. Smart Annotation Engine (Anti-Collision Compass Clustering) ---
+    ymax = df['Speedup'].max()
+    if np.isnan(ymax) or ymax == 0: ymax = 10.0
+    
+    # Define closeness threshold (7% of dynamic Y-axis range)
+    collision_threshold = ymax * 0.07 
+
+    # Mapping categorical resolution to numeric X-coordinate for annotations
+    res_to_x = {res: i for i, res in enumerate(res_order)}
+
+    for res in res_order:
+        x_idx = res_to_x.get(res)
+        sub_df = df[df['Resolution'] == res].dropna(subset=['Speedup'])
+        if sub_df.empty: continue
+        
+        # Sort descending to predictably cluster close points
+        sub_df = sub_df.sort_values(by='Speedup', ascending=False)
+        
+        clusters = []
+        for _, row in sub_df.iterrows():
+            val = row['Speedup']
+            
+            # If close to the last added point in the current cluster, join the cluster
+            if clusters and abs(clusters[-1][-1]['Speedup'] - val) < collision_threshold:
+                clusters[-1].append(row)
+            else:
+                clusters.append([row])
+        
+        # Compass Scattering Matrix: (x_offset, y_offset, ha, va)
+        compass = [
+            (0, 8, 'center', 'bottom'),   # North
+            (0, -10, 'center', 'top'),    # South
+            (12, 0, 'left', 'center'),    # East
+            (-12, 0, 'right', 'center')   # West
+        ]
+        
+        for cluster in clusters:
+            for i, row in enumerate(cluster):
+                val = row['Speedup']
+                config = row['Config']
+                
+                # Only annotate if valid (even if < 1.0, to explicitly show the MPI slowdown)
+                if val > 0.01:
+                    px, py, pha, pva = compass[i % 4]
+                    
+                    ax.annotate(
+                        f"{val:.2f}x", 
+                        (x_idx, val), 
+                        ha=pha, va=pva, 
+                        fontsize=9, fontweight='bold', color=palette[config],
+                        xytext=(px, py), textcoords='offset points'
+                    )
 
     # --- 5. Axis Embellishments & Metadata ---
     plt.title('Absolute Acceleration (Speedup) vs. Serial Baseline', fontsize=16, fontweight='bold', pad=20)
-    plt.xlabel('Image Resolution', fontsize=13, fontweight='bold', labelpad=15)
+    plt.xlabel('Image Resolution (Increasing Workload)', fontsize=13, fontweight='bold', labelpad=15)
     plt.ylabel('Speedup Factor ($T_{serial} / T_{parallel}$)', fontsize=13, fontweight='bold', labelpad=15)
     
     plt.xticks(fontsize=12, fontweight='bold')
     plt.yticks(fontsize=11)
     
-    # Expand Y-axis ceiling by 15% to prevent the 45-degree text annotations from clipping
-    ymax = df['Speedup'].max()
-    plt.ylim(0, ymax * 1.20)
+    # Add slight negative margin to Y-axis so points near 0 don't get cut off by the border
+    plt.ylim(- (ymax * 0.05), ymax * 1.20)
     
     # Position the legend safely outside the right boundary
     plt.legend(
@@ -134,11 +181,11 @@ def generate_speedup_chart(csv_path="results/test_single_image_results.csv", out
     plt.tight_layout()
     
     # --- 6. Serialization ---
-    out_filename = os.path.join(output_dir, "architectural_speedup_comparison.png")
+    out_filename = os.path.join(output_dir, "architectural_speedup_comparison_line.png")
     plt.savefig(out_filename, dpi=300, bbox_inches='tight')
     plt.close()
     
-    print(f"[SUCCESS] Speedup chart successfully serialized to: {out_filename}")
+    print(f"[SUCCESS] Speedup line chart successfully serialized to: {out_filename}")
 
 if __name__ == "__main__":
     generate_speedup_chart()

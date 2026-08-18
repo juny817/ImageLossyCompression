@@ -51,6 +51,8 @@ void run_dct_quantize_on_gpu(const std::vector<float>& h_input,
     double& out_time_kernel, // Maps to GPU Kernel Execution
     double& out_time_comm);  // Maps to PCIe Transfer Overhead
 
+void run_rle_on_gpu(const std::vector<float>& h_quantized_data, std::vector<RLE_Token>& h_bitstream_out, double& out_time_rle, double& out_time_comm);
+
 // -----------------------------------------------------------------------------
 // Main Execution
 // -----------------------------------------------------------------------------

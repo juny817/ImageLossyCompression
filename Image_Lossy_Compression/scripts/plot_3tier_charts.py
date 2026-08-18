@@ -1,33 +1,42 @@
 """
 @file plot_3tier_charts.py
-@brief Generates isolated architectural comparison charts for each telemetry tier.
+@brief Generates isolated architectural comparison Line Charts for each telemetry tier.
 
 Technical Details:
-- Decouples the 3-Tier Profiling data into 4 distinct High-Resolution Grouped Bar Charts:
+- Decouples the 3-Tier Profiling data into 4 distinct High-Resolution Line Charts:
   1. Total Execution Time
   2. Kernel Execution Time (DCT & Quantization)
   3. RLE Execution Time (Serial encoding)
   4. Communication Time (PCIe/IPC overhead)
-- Utilizes Seaborn's grouped bar functionality for clean resolution-vs-architecture mapping.
-- Dynamically handles Zero-values (e.g., OpenMP/Serial communication time) gracefully.
+- Utilizes Seaborn's lineplot to visualize scaling trends across exponentially increasing workloads.
+- Replaces patch-based annotations with coordinate-based rendering for precise data labeling.
 """
 
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
+import os
 
 def extract_resolution(filename):
     """Parses standard resolution nomenclature from the artifact filename."""
     name = str(filename).lower()
+    if '480p' in name: return '480p'
     if '720p' in name: return '720p'
     if '1080p' in name: return '1080p'
     if '1440p' in name: return '1440p'
+    if '1800p' in name: return '1800p'
     if '4k' in name: return '4K'
+    if '5k' in name: return '5K'
+    if '6k' in name: return '6K'
+    if '7k' in name: return '7K'
     if '8k' in name: return '8K'
     return 'Unknown'
 
 def generate_decoupled_charts(csv_path="results/test_single_image_results.csv"):
+    # Ensure the output directory exists
+    os.makedirs("graphs", exist_ok=True)
+    
     try:
         df = pd.read_csv(csv_path)
     except FileNotFoundError:
@@ -55,7 +64,7 @@ def generate_decoupled_charts(csv_path="results/test_single_image_results.csv"):
     df['Config'] = df.apply(get_config_label, axis=1)
 
     # Enforce strict X-axis and Hue ordering for academic consistency
-    res_order = ['720p', '1080p', '1440p', '4K', '8K']
+    res_order = ['480p', '720p', '1080p', '1440p', '1800p', '4K', '5K', '6K', '7K', '8K']
     arch_order = [
         'Baseline (1-Core)', 
         'OpenMP (16 Threads)', 
@@ -74,7 +83,6 @@ def generate_decoupled_charts(csv_path="results/test_single_image_results.csv"):
     }
 
     # --- 3. Plotting Configuration Matrix ---
-    # Define the target configurations for the 4 generated charts
     metrics_config = [
         ("Total_ms", "Compression Total Execution Time", "Total Time (ms)", "graphs/chart_1_total_time.png"),
         ("Kernel_ms", "Kernel Time ($T_{kernel}$): DCT & Quantization", "Kernel Time (ms)", "graphs/chart_2_kernel_time.png"),
@@ -84,49 +92,95 @@ def generate_decoupled_charts(csv_path="results/test_single_image_results.csv"):
 
     # --- 4. Iterative Chart Generation ---
     sns.set_theme(style="whitegrid")
+    
+    # Create a mapping from Resolution string to its X-axis integer index for annotations
+    res_to_x = {res: i for i, res in enumerate(res_order)}
 
     for col_name, title, y_label, out_filename in metrics_config:
         print(f"[*] Rendering {title}...")
         
         plt.figure(figsize=(14, 7))
         
-        # Create grouped bar chart
-        ax = sns.barplot(
+        # Create Line Chart with markers
+        ax = sns.lineplot(
             data=df, 
             x='Resolution', 
             y=col_name, 
             hue='Config',
             hue_order=arch_order,
             palette=palette,
-            edgecolor='black',
-            linewidth=1
+            marker='o',        # Add circles at data points
+            markersize=9,      # Size of the markers
+            linewidth=2.5,     # Thickness of the lines
+            err_style=None     # Disable error bands if multiple runs exist
         )
         
-        # Smart Annotation Engine: Add numerical values on top of each bar
-        for p in ax.patches:
-            val = p.get_height()
-            # Only annotate if the value is logically significant (> 0.01 ms)
-            if not np.isnan(val) and val > 0.01:
-                # Dynamically adjust text position slightly above the bar
-                ax.annotate(
-                    f"{val:.1f}", 
-                    (p.get_x() + p.get_width() / 2., val), 
-                    ha='center', va='bottom', 
-                    fontsize=9, fontweight='bold', color='#2c3e50',
-                    xytext=(0, 4), textcoords='offset points', rotation=45
-                )
+        # =====================================================================
+        # Smart Annotation Engine (Anti-Collision Compass Clustering)
+        # =====================================================================
+        ymax = df[col_name].max()
+        if np.isnan(ymax) or ymax == 0: ymax = 1.0
+        
+        # Define closeness threshold (6% of dynamic Y-axis range)
+        collision_threshold = ymax * 0.06 
+
+        for res in res_order:
+            x_idx = res_to_x.get(res)
+            sub_df = df[df['Resolution'] == res].dropna(subset=[col_name])
+            if sub_df.empty: continue
+            
+            # Sort descending to predictably cluster close points
+            sub_df = sub_df.sort_values(by=col_name, ascending=False)
+            
+            clusters = []
+            for _, row in sub_df.iterrows():
+                val = row[col_name]
+                if val <= 0.01: continue # Ignore near-zero visual noise
+                
+                # If close to the last added point in the current cluster, join the cluster
+                if clusters and abs(clusters[-1][-1][col_name] - val) < collision_threshold:
+                    clusters[-1].append(row)
+                else:
+                    # Create a new isolated cluster
+                    clusters.append([row])
+            
+            # Compass Scattering Matrix: (x_offset, y_offset, ha, va)
+            # 0: North (Up), 1: South (Down), 2: East (Right), 3: West (Left)
+            compass = [
+                (0, 8, 'center', 'bottom'),
+                (0, -10, 'center', 'top'),
+                (12, 0, 'left', 'center'),
+                (-12, 0, 'right', 'center')
+            ]
+            
+            for cluster in clusters:
+                for i, row in enumerate(cluster):
+                    val = row[col_name]
+                    config = row['Config']
+                    
+                    # Cycle through the compass directions for overlapping points
+                    px, py, pha, pva = compass[i % 4]
+                    
+                    ax.annotate(
+                        f"{val:.1f}", 
+                        (x_idx, val), 
+                        ha=pha, va=pva, 
+                        fontsize=9, fontweight='bold', color=palette[config],
+                        xytext=(px, py), textcoords='offset points'
+                    )
 
         # Axis Embellishments
         plt.title(title, fontsize=16, fontweight='bold', pad=20)
-        plt.xlabel('Image Resolution', fontsize=13, fontweight='bold', labelpad=15)
+        plt.xlabel('Image Resolution (Increasing Workload)', fontsize=13, fontweight='bold', labelpad=15)
         plt.ylabel(y_label, fontsize=13, fontweight='bold', labelpad=15)
         
         plt.xticks(fontsize=12, fontweight='bold')
         plt.yticks(fontsize=11)
         
-        # Expand Y-axis ceiling by 15% to prevent the 45-degree text annotations from clipping
+        # Expand Y-axis ceiling by 15% to prevent text annotations from clipping at the top
         ymax = df[col_name].max()
-        plt.ylim(0, ymax * 1.15)
+        if not np.isnan(ymax):
+            plt.ylim(- (ymax * 0.02), ymax * 1.15)
         
         plt.legend(
             title='Architecture', 
@@ -144,7 +198,7 @@ def generate_decoupled_charts(csv_path="results/test_single_image_results.csv"):
         plt.close()
         print(f"    -> Successfully saved to: {out_filename}")
 
-    print("\n[SUCCESS] All 4 decoupled profiling charts have been generated.")
+    print("\n[SUCCESS] All 4 decoupled line charts have been generated.")
 
 if __name__ == "__main__":
     generate_decoupled_charts()

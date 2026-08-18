@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+﻿cmake_minimum_required(VERSION 3.20)
 
 # Project definition supporting C++ and CUDA languages for heterogeneous acceleration
 project(HPC_Image_Compression LANGUAGES CXX CUDA)
