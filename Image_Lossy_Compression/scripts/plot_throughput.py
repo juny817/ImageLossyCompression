@@ -1,11 +1,11 @@
 """
 @file plot_throughput.py
-@brief Generates a publication-grade Grouped Bar Chart for End-to-End Throughput.
+@brief Generates a publication-grade Line Chart for End-to-End Throughput.
 
 Technical Details:
 - Parses the End-to-End pipeline telemetry from 'test_single_image_results.csv'.
-- Maps structural throughput (Megapixels per Second, MP/s) across scaling resolutions.
-- Automatically handles directory creation (graphs/) and vector serialization.
+- Maps structural throughput (Megapixels per Second, MP/s) across exponentially scaling workloads.
+- Features Anti-Collision Compass Clustering for overlapping data points.
 - Higher is better: Highlights OpenMP's dominance in memory-bound computing.
 """
 
@@ -18,10 +18,15 @@ import os
 def extract_resolution(filename):
     """Parses standard resolution nomenclature from the artifact filename."""
     name = str(filename).lower()
+    if '480p' in name: return '480p'
     if '720p' in name: return '720p'
     if '1080p' in name: return '1080p'
     if '1440p' in name: return '1440p'
+    if '1800p' in name: return '1800p'
     if '4k' in name: return '4K'
+    if '5k' in name: return '5K'
+    if '6k' in name: return '6K'
+    if '7k' in name: return '7K'
     if '8k' in name: return '8K'
     return 'Unknown'
 
@@ -36,7 +41,6 @@ def generate_throughput_chart(csv_path="results/test_single_image_results.csv", 
         return
 
     # --- 1. Data Cleaning ---
-    # Ensure Throughput is numeric for plotting
     df['Throughput (MP/s)'] = pd.to_numeric(df['Throughput (MP/s)'], errors='coerce')
     df['Resolution'] = df['Filename'].apply(extract_resolution)
 
@@ -52,8 +56,8 @@ def generate_throughput_chart(csv_path="results/test_single_image_results.csv", 
 
     df['Config'] = df.apply(get_config_label, axis=1)
 
-    # Enforce strict X-axis and Hue ordering for academic consistency
-    res_order = ['720p', '1080p', '1440p', '4K', '8K']
+    # Updated to strict 10-resolution gradient
+    res_order = ['480p', '720p', '1080p', '1440p', '1800p', '4K', '5K', '6K', '7K', '8K']
     arch_order = [
         'Baseline (1-Core)', 
         'OpenMP (16 Threads)', 
@@ -72,47 +76,85 @@ def generate_throughput_chart(csv_path="results/test_single_image_results.csv", 
     }
 
     # --- 3. Plotting Execution ---
-    print("[*] Rendering Throughput Grouped Bar Chart...")
+    print("[*] Rendering Throughput Line Chart...")
     
     sns.set_theme(style="whitegrid")
     plt.figure(figsize=(14, 7))
     
-    # Create grouped bar chart
-    ax = sns.barplot(
+    # Create Line Chart
+    ax = sns.lineplot(
         data=df, 
         x='Resolution', 
         y='Throughput (MP/s)', 
         hue='Config',
         hue_order=arch_order,
         palette=palette,
-        edgecolor='black',
-        linewidth=1
+        marker='o', 
+        markersize=9, 
+        linewidth=2.5,
+        err_style=None,
+        zorder=3
     )
     
-    # --- 4. Smart Annotation Engine ---
-    # Add numerical values on top of each bar for rigor
-    for p in ax.patches:
-        val = p.get_height()
-        if not np.isnan(val) and val > 1.0: # Filter out anomalous zero/tiny values
-            ax.annotate(
-                f"{val:.1f}", 
-                (p.get_x() + p.get_width() / 2., val), 
-                ha='center', va='bottom', 
-                fontsize=9, fontweight='bold', color='#2c3e50',
-                xytext=(0, 4), textcoords='offset points', rotation=45
-            )
+    # --- 4. Smart Annotation Engine (Anti-Collision Compass Clustering) ---
+    ymax = df['Throughput (MP/s)'].max()
+    if np.isnan(ymax) or ymax == 0: ymax = 100.0
+    
+    # Define closeness threshold (7% of dynamic Y-axis range)
+    collision_threshold = ymax * 0.07 
+
+    res_to_x = {res: i for i, res in enumerate(res_order)}
+
+    for res in res_order:
+        x_idx = res_to_x.get(res)
+        sub_df = df[df['Resolution'] == res].dropna(subset=['Throughput (MP/s)'])
+        if sub_df.empty: continue
+        
+        # Sort descending to predictably cluster close points
+        sub_df = sub_df.sort_values(by='Throughput (MP/s)', ascending=False)
+        
+        clusters = []
+        for _, row in sub_df.iterrows():
+            val = row['Throughput (MP/s)']
+            if clusters and abs(clusters[-1][-1]['Throughput (MP/s)'] - val) < collision_threshold:
+                clusters[-1].append(row)
+            else:
+                clusters.append([row])
+        
+        # Compass Scattering Matrix: (x_offset, y_offset, ha, va)
+        compass = [
+            (0, 8, 'center', 'bottom'),   # North
+            (0, -10, 'center', 'top'),    # South
+            (12, 0, 'left', 'center'),    # East
+            (-12, 0, 'right', 'center')   # West
+        ]
+        
+        for cluster in clusters:
+            for i, row in enumerate(cluster):
+                val = row['Throughput (MP/s)']
+                config = row['Config']
+                
+                if val > 1.0: # Filter out anomalous zero/tiny values
+                    px, py, pha, pva = compass[i % 4]
+                    
+                    ax.annotate(
+                        f"{val:.1f}", 
+                        (x_idx, val), 
+                        ha=pha, va=pva, 
+                        fontsize=9, fontweight='bold', color=palette[config],
+                        xytext=(px, py), textcoords='offset points'
+                    )
 
     # --- 5. Axis Embellishments & Metadata ---
     plt.title('Computational Throughput across HPC Architectures', fontsize=16, fontweight='bold', pad=20)
-    plt.xlabel('Image Resolution', fontsize=13, fontweight='bold', labelpad=15)
+    plt.xlabel('Image Resolution (Increasing Workload)', fontsize=13, fontweight='bold', labelpad=15)
     plt.ylabel('Throughput (Megapixels / Second)', fontsize=13, fontweight='bold', labelpad=15)
     
     plt.xticks(fontsize=12, fontweight='bold')
     plt.yticks(fontsize=11)
     
-    # Expand Y-axis ceiling by 15% to prevent the 45-degree text annotations from clipping
-    ymax = df['Throughput (MP/s)'].max()
-    plt.ylim(0, ymax * 1.20)
+    # Expand Y-axis ceiling and floor cleanly
+    plt.ylim(- (ymax * 0.05), ymax * 1.20)
     
     plt.legend(
         title='Architecture', 
@@ -126,11 +168,11 @@ def generate_throughput_chart(csv_path="results/test_single_image_results.csv", 
     plt.tight_layout()
     
     # --- 6. Serialization ---
-    out_filename = os.path.join(output_dir, "architectural_throughput_comparison.png")
+    out_filename = os.path.join(output_dir, "architectural_throughput_comparison_line.png")
     plt.savefig(out_filename, dpi=300, bbox_inches='tight')
     plt.close()
     
-    print(f"[SUCCESS] Throughput chart successfully serialized to: {out_filename}")
+    print(f"[SUCCESS] Throughput line chart successfully serialized to: {out_filename}")
 
 if __name__ == "__main__":
     generate_throughput_chart()

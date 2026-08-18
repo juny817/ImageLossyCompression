@@ -165,14 +165,14 @@ def run_decoder(input_dir, compressed_dir, output_dir):
 # Benchmark Pipelines
 # ==============================================================================
 
-def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv, image_folder_name):
+def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv, source_image_folder, output_image_folder):
     """
     Scalability Benchmark Pipeline (Amdahl's Law validation).
     Evaluates execution speedup and efficiency over varying core/rank gradients.
     """
-    in_dir = f"../Image_Lossy_Compression/input_images/{image_folder_name}"
-    comp_dir = f"../Image_Lossy_Compression/output_images/{image_folder_name}"
-    val_dir = f"../Image_Lossy_Compression/validation_images/{image_folder_name}"
+    in_dir = f"../Image_Lossy_Compression/input_images/{source_image_folder}"
+    comp_dir = f"../Image_Lossy_Compression/output_images/{output_image_folder}"
+    val_dir = f"../Image_Lossy_Compression/validation_images/{output_image_folder}"
 
     # 1. Execute Matrix
     results_serial = run_architecture_tests("Serial", ["1"], "serial", in_dir, comp_dir, 15)
@@ -248,16 +248,24 @@ def run_scaling_benchmark(omp_threads_list, mpi_ranks_list, output_csv, image_fo
 # ==============================================================================
 # Utility Module
 # ==============================================================================
-def generate_cropped_dataset(source_image_path):
+def generate_cropped_dataset(source_image_path, save_dir):
     """
-    Generates standardized square-cropped validation sets across multiple resolutions.
+    Generates standardized square-cropped validation sets across an ultra-dense resolution gradient.
     Ensures identical entropy density across spatial scaling benchmarks.
+    Total Resolutions: 10 (ranging from 480p to 8K).
     """
+    # High-density resolution matrix strictly adhering to 16:9 aspect ratio
     resolutions = {
-        "720p": (1280, 720),
-        "1080p": (1920, 1080),
-        "1440p": (2560, 1440),
-        "4K": (3840, 2160)
+        "480p":  (854, 480),     # ~0.4 MP (Ultra-light workload)
+        "720p":  (1280, 720),    # ~0.9 MP
+        "1080p": (1920, 1080),   # ~2.0 MP (Standard baseline)
+        "1440p": (2560, 1440),   # ~3.6 MP
+        "1800p": (3200, 1800),   # ~5.7 MP (QHD+ / Intermediate)
+        "4K":    (3840, 2160),   # ~8.3 MP (UHD)
+        "5K":    (5120, 2880),   # ~14.7 MP (UHD+)
+        "6K":    (6144, 3456),   # ~21.2 MP
+        "7K":    (7168, 4032),   # ~28.9 MP (Extreme load testing)
+        "8K":    (7680, 4320)    # ~33.1 MP (FUHD - Maximum payload)
     }
     
     img = Image.open(source_image_path)
@@ -265,7 +273,7 @@ def generate_cropped_dataset(source_image_path):
     print(f"Loaded source tensor: {source_image_path} ({img_w}x{img_h})")
     
     base_name = os.path.splitext(os.path.basename(source_image_path))[0]
-    output_dir = os.path.dirname(source_image_path)
+    output_dir = os.path.dirname(save_dir)
     
     for name, (target_w, target_h) in resolutions.items():
         if target_w > img_w or target_h > img_h:
@@ -300,8 +308,9 @@ if __name__ == "__main__":
     # run_scaling_benchmark(
     #     omp_threads_list=[16], 
     #     mpi_ranks_list=[8], 
-    #     output_csv="test_single_image_results.csv", 
-    #     image_folder_name="test_single_image"
+    #     output_csv="results/test_single_image_results.csv", 
+    #     source_image_folder="cropped_images",
+    #     output_image_folder="test_single_image"
     # )
 
     omp_scaling_gradients = [1, 2, 4, 8, 16]
@@ -311,5 +320,8 @@ if __name__ == "__main__":
         omp_threads_list=omp_scaling_gradients, 
         mpi_ranks_list=mpi_scaling_gradients, 
         output_csv="results/scaling_efficiency_results.csv", 
-        image_folder_name="test_core_efficiency"
+        source_image_folder="cropped_images",
+        output_image_folder="test_core_efficiency"
     )
+
+    # generate_cropped_dataset("../input_images/test_image1.jpg", "../input_images/cropped_images/")

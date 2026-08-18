@@ -7,6 +7,7 @@ Technical Details:
 - X-axis: Number of processing units (Cores/Threads/Ranks) in powers of 2.
 - Y-axis: Parallel Efficiency (%).
 - Visualizes the exponential decay of efficiency due to Amdahl's Law and Communication overhead.
+- Features Anti-Collision Compass Clustering for overlapping data points at low core counts.
 """
 
 import pandas as pd
@@ -25,13 +26,18 @@ def generate_scaling_efficiency_chart(csv_path="results/scaling_efficiency_resul
         return
 
     # --- 1. Data Filtering & Cleaning ---
-    # Convert Filename to standardized resolution string
     def extract_resolution(filename):
+        """Parses standard resolution nomenclature from the artifact filename."""
         name = str(filename).lower()
+        if '480p' in name: return '480p'
         if '720p' in name: return '720p'
         if '1080p' in name: return '1080p'
         if '1440p' in name: return '1440p'
+        if '1800p' in name: return '1800p'
         if '4k' in name: return '4K'
+        if '5k' in name: return '5K'
+        if '6k' in name: return '6K'
+        if '7k' in name: return '7K'
         if '8k' in name: return '8K'
         return 'Unknown'
         
@@ -73,14 +79,63 @@ def generate_scaling_efficiency_chart(csv_path="results/scaling_efficiency_resul
         marker='o', 
         markersize=10, 
         linewidth=2.5,
-        errorbar=None
+        err_style=None
     )
 
     # --- 4. Ideal Scaling Baseline ---
     ax.axhline(100.0, color='gray', linestyle='--', linewidth=2, zorder=1)
     ax.text(1.2, 101.5, "Ideal Parallel Efficiency (100%)", color='gray', fontweight='bold', fontsize=10)
 
-    # --- 5. Axis Formatting ---
+    # --- 5. Smart Annotation Engine (Anti-Collision Compass Clustering) ---
+    ymax = df['Efficiency (%)'].max()
+    if np.isnan(ymax) or ymax == 0: ymax = 100.0
+    
+    # Define closeness threshold (8% of dynamic Y-axis range for efficiency)
+    collision_threshold = ymax * 0.08 
+
+    for core in df['Cores'].unique():
+        sub_df = df[df['Cores'] == core].dropna(subset=['Efficiency (%)'])
+        if sub_df.empty: continue
+        
+        # Sort descending to predictably cluster close points
+        sub_df = sub_df.sort_values(by='Efficiency (%)', ascending=False)
+        
+        clusters = []
+        for _, row in sub_df.iterrows():
+            val = row['Efficiency (%)']
+            
+            # If close to the last added point in the current cluster, join the cluster
+            if clusters and abs(clusters[-1][-1]['Efficiency (%)'] - val) < collision_threshold:
+                clusters[-1].append(row)
+            else:
+                # Create a new isolated cluster
+                clusters.append([row])
+        
+        # Compass Scattering Matrix: (x_offset, y_offset, ha, va)
+        compass = [
+            (0, 8, 'center', 'bottom'),   # North
+            (0, -12, 'center', 'top'),    # South
+            (12, 0, 'left', 'center'),    # East
+            (-12, 0, 'right', 'center')   # West
+        ]
+        
+        for cluster in clusters:
+            for i, row in enumerate(cluster):
+                val = row['Efficiency (%)']
+                arch = row['Architecture']
+                
+                # Cycle through the compass directions for overlapping points
+                px, py, pha, pva = compass[i % 4]
+                
+                ax.annotate(
+                    f"{val:.1f}%", 
+                    (core, val), 
+                    ha=pha, va=pva, 
+                    fontsize=9, fontweight='bold', color=palette[arch],
+                    xytext=(px, py), textcoords='offset points'
+                )
+
+    # --- 6. Axis Formatting ---
     plt.title(f'Parallel Efficiency Decay on {target_res} Workload', fontsize=15, fontweight='bold', pad=20)
     plt.xlabel('Number of Processing Units (Cores / Ranks)', fontsize=12, fontweight='bold', labelpad=15)
     plt.ylabel('Parallel Efficiency (%)', fontsize=12, fontweight='bold', labelpad=15)
@@ -90,32 +145,18 @@ def generate_scaling_efficiency_chart(csv_path="results/scaling_efficiency_resul
     plt.xticks(x_ticks, fontsize=11, fontweight='bold')
     plt.yticks(fontsize=11)
     
-    plt.ylim(0, 115)
+    plt.ylim(0, 120)  # Extended slightly to 120 to accommodate the 101% super-linear scaling text
     plt.xlim(0.5, 17)
     
-    #plt.legend(title='Architecture', title_fontsize=11, fontsize=11, loc='lower left', frameon=True, shadow=True)
     plt.legend(
-            title='Architecture', 
-            title_fontsize=12, 
-            fontsize=11, 
-            loc='upper left', 
-            bbox_to_anchor=(1.02, 1), 
-            frameon=True, 
-            shadow=True
-        )
+        title='Architecture', 
+        title_fontsize=12, 
+        fontsize=11, 
+        loc='upper right', 
+        frameon=True, 
+        shadow=True
+    )
     
-    # --- 6. Data Annotation (Add values to the points) ---
-    for arch in df['Architecture'].unique():
-        arch_data = df[df['Architecture'] == arch]
-        for _, row in arch_data.iterrows():
-            plt.text(
-                row['Cores'], row['Efficiency (%)'] + 3, 
-                f"{row['Efficiency (%)']:.1f}%", 
-                ha='center', va='bottom', 
-                fontsize=9, fontweight='bold', 
-                color=palette[arch]
-            )
-
     plt.tight_layout()
     
     out_filename = os.path.join(output_dir, f"strong_scaling_efficiency_{target_res}.png")
@@ -124,5 +165,4 @@ def generate_scaling_efficiency_chart(csv_path="results/scaling_efficiency_resul
     print(f"[SUCCESS] Curve serialized to: {out_filename}")
 
 if __name__ == "__main__":
-    # You can change target_res to '4K' or '1080p' to compare how smaller datasets decay even faster
     generate_scaling_efficiency_chart(target_res='8K')
